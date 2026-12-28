@@ -1,0 +1,89 @@
+# Khmer Traditional Digital Wedding Invitation & Admin Dashboard
+
+A production-ready, culturally authentic Cambodian royal wedding invitation web application built with **React + Vite + TypeScript**, **Tailwind CSS**, **Framer Motion**, **Lucide React**, and **MongoDB Atlas** (documents + GridFS media), backed by a secure Vercel Function API.
+
+---
+
+## Key Features
+
+### Public Personalized Wedding Invitation (`/invite/:token`)
+- **Personalized Guest Access (No Login Required)**: Every guest receives a unique, non-guessable token link (e.g. `https://yourdomain.com/invite/KHM8F2P9Q4R7`). Supports individual, couple, family, and company guests. Handles invalid, disabled, and missing links gracefully without exposing the guest database.
+- **Curtain Opening**: A silent, four-second curtain clip plays before the cover. Guests who prefer reduced motion proceed directly to the cover.
+- **Page 01 — Traditional Invitation Cover**: Symmetrical Cambodian royal layout with Angkor Wat architectural SVG illustration, *Kbach Khmer* corner ornaments, Khmer `Moul`/`Moulpali` headings, couple names, personalized guest frame, wedding date (`១២ ធ្នូ ២០២៦`), and `បើកសំបុត្រ` CTA. Main content remains hidden until opened.
+- **Page 02 — Main Wedding Invitation (9 Exact Sections)**: Opens when the guest taps `បើកសំបុត្រ` on the cover.
+  1. Wedding Hero
+  2. Bride & Groom Portraits (`កូនប្រុស` & `កូនស្រី` in ornamental frames)
+  3. Cordial Invitation Message (Khmer + English) & optional Attendance Confirmation (RSVP)
+  4. Wedding Photo Gallery (responsive editorial layout + mobile swipe lightbox)
+  5. Save the Date (`Asia/Phnom_Penh` countdown to Dec 12, 2026 at 07:00 AM + `.ics` & Google Calendar export)
+  6. Wedding Program (6-ceremony vertical golden timeline with SVG icons & scroll animations)
+  7. Wedding Venue & Location (*Sokha Phnom Penh Hotel — Grand Ballroom*, Google Maps embed/buttons configurable in Admin)
+  8. Optional Wedding Gift & KHQR (gentle blessing message; payment card rendered only when configured)
+  9. Thank You & Traditional Angkor Wat Royal Footer
+- **Background Music Controller**: Background music starts when the guest opens the invitation, with floating Play/Pause and Mute controls.
+
+### Secure Admin Dashboard (`/admin`)
+- Protected by server-side password verification and a signed, HTTP-only, same-site admin session cookie.
+- 9 management modules: **Dashboard**, **Guest Management** (CSV/Excel import & export, bulk link generation, Telegram/WhatsApp sharing, Opens vs RSVP tracking), **Wedding Information**, **Photo Gallery** (auto WebP compression + reorder), **Wedding Program**, **Venue & Location**, **Wedding Gift / KHQR**, **Background Music**, and **Website Settings**.
+
+---
+
+## Local Development
+
+```bash
+npm install
+npm run dev
+```
+
+When `.env` is not configured, the app runs in **Local Demo Mode** using `localStorage` so you can immediately test:
+- Valid Personalized Invitation: `/invite/GUEST001`
+- Disabled Invitation State: `/invite/DISABLED001`
+- Invalid Invitation State: `/invite/INVALID-TOKEN`
+- Admin Dashboard: `/admin` (via `/admin/login`)
+
+To test MongoDB locally, copy `.env.example` to `.env.local`, fill in the server secrets, and run the project through Vercel's local runtime:
+
+```bash
+npx vercel dev
+```
+
+This serves both the Vite frontend and the `/api` function. Plain `npm run dev` intentionally stays in browser-only demo mode unless `VITE_MONGODB_API_URL` is set.
+
+---
+
+## Production Setup (MongoDB Atlas + Vercel)
+
+### 1. Create a MongoDB Atlas Database
+Create an Atlas cluster and database user, allow connections from Vercel, and copy the driver connection string. The API automatically creates indexes and seeds wedding defaults on its first successful connection. Uploaded media is stored in the `wedding_uploads` GridFS bucket.
+
+The included Vercel/GridFS media endpoint accepts files up to 4 MB so requests and responses stay inside the standard Vercel Function payload limit. Images are compressed to WebP in the browser. Optimize optional audio files before uploading, or connect dedicated object storage for larger media.
+
+### 2. Configure the Initial Administrator
+Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`. On first startup, the API creates the account with a salted scrypt password hash. After creation, changing the environment password does not silently reset the database account.
+
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env` for local full-stack development, or add these values in Vercel Project Settings:
+```env
+VITE_MONGODB_API_URL=/api
+MONGODB_URI=mongodb+srv://...
+MONGODB_DB_NAME=khmer_wedding
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=a-long-unique-password
+SESSION_SECRET=at-least-32-random-characters
+```
+
+Only `VITE_MONGODB_API_URL` is browser-visible. Never prefix the database URI, admin password, or session secret with `VITE_`.
+
+### 4. Deploy to Vercel
+1. Push this repository to GitHub/GitLab/Bitbucket.
+2. Import the project in **Vercel** (Framework Preset: **Vite**).
+3. Add all variables shown above in **Vercel Project Settings → Environment Variables**.
+4. Deploy. SPA routing is preconfigured in [`vercel.json`](vercel.json).
+
+### 5. Pre-Launch Content Checklist
+Log in to `/admin` and replace the clearly labeled placeholders with:
+- Real Groom & Bride Khmer/English names and portraits
+- Real pre-wedding gallery photographs
+- Khmer traditional instrumental MP3/M4A track (optional)
+- Exact street address, coordinates, and Google Maps links for *Sokha Phnom Penh Hotel*
+- Optional KHQR image and bank details (if enabling payment display)

@@ -1,0 +1,792 @@
+@font-face {
+  font-family: 'Moul Local';
+  src: url('../../assets/moul-khmer.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* Khmer OS Siemreap © 2007 Danh Hong, LGPL-2.1-or-later. */
+@font-face {
+  font-family: 'Khmer OS Siemreap';
+  src: url('../../assets/khmer-os-siemreap.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.invitation-scene {
+  --scene-line: rgb(var(--royal-gold) / 0.65);
+  --sunset-serif: 'Cormorant Garamond', Georgia, serif;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  background: rgb(var(--royal-ivory));
+  color: rgb(var(--royal-ink));
+}
+
+.invitation-scene-window {
+  background:
+    linear-gradient(180deg, rgb(var(--royal-ivory) / 0.9), rgb(var(--royal-ivory) / 0.8) 45%, rgb(var(--royal-ivory) / 0.89)),
+    url('../../assets/angkor-wat-gateway.jpg') center / cover no-repeat;
+  background-clip: padding-box;
+}
+
+.invitation-scene-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.invitation-scene-scroll:focus-visible {
+  outline: 2px solid rgb(var(--royal-ink));
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .invitation-scene-scroll [data-invitation-reveal='pending']:not(:focus-within) {
+    opacity: 0;
+  }
+
+  .invitation-scene-scroll [data-invitation-reveal='visible'] {
+    animation: invitation-scroll-reveal 1s cubic-bezier(0.22, 0.65, 0.36, 1) backwards;
+  }
+
+  .invitation-scene-scroll [data-invitation-reveal='visible']:focus-within {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+
+  .invitation-scene-scroll :is(.sunset-couple-card, .sunset-countdown-tile, .sunset-gallery-tile):nth-child(even) {
+    animation-delay: 140ms;
+  }
+}
+
+@keyframes invitation-scroll-reveal {
+  from { opacity: 0; translate: 0 0.85rem; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.sunset-section {
+  padding: clamp(3rem, 6vw, 5.5rem) 1rem;
+  overflow-wrap: anywhere;
+}
+
+.sunset-container {
+  width: min(100%, 68rem);
+  margin-inline: auto;
+}
+
+.sunset-gallery {
+  padding-block: clamp(3.5rem, 7vw, 7.5rem);
+}
+
+.sunset-gallery-container {
+  width: min(100%, 85rem);
+  margin-inline: auto;
+}
+
+.sunset-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 0.7vw, 0.75rem);
+}
+
+.sunset-gallery-tile {
+  --gallery-tile-radius: clamp(0.5rem, 0.9vw, 0.8rem);
+  --gallery-tile-rim: clamp(0.25rem, 0.55vw, 0.4375rem);
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 4 / 5;
+  padding: var(--gallery-tile-rim);
+  border: 1px solid;
+  border-color: #d4a64d #b17c2a #8d5b1b #c7953d;
+  border-radius: var(--gallery-tile-radius);
+  background: var(--royal-metal-face);
+  box-shadow:
+    inset 0 1px 0 #fff6cf,
+    inset 0 -1px 0 rgb(119 75 21 / 0.35),
+    0 2px 0 #9b6824,
+    0 0.5rem 1rem rgb(var(--royal-ink) / 0.2);
+}
+
+.sunset-gallery-photo {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--gallery-tile-radius) - var(--gallery-tile-rim) - 1px);
+  background: rgb(var(--royal-champagne));
+  box-shadow: 0 0 0 1px rgb(112 69 19 / 0.66), 0 1px 0 1px rgb(255 242 190 / 0.65);
+}
+
+.sunset-gallery-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 250ms ease-out;
+}
+
+.sunset-gallery-tile:focus-visible {
+  outline: 2px solid rgb(var(--royal-ink));
+  outline-offset: 2px;
+}
+
+.sunset-gallery-expand {
+  position: absolute;
+  z-index: 5;
+  right: calc(var(--gallery-tile-rim) + 0.5rem);
+  bottom: calc(var(--gallery-tile-rim) + 0.5rem);
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: rgb(var(--royal-ivory) / 0.94);
+  color: rgb(var(--royal-ink));
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.sunset-gallery-tile:is(:hover, :focus-visible) .sunset-gallery-expand {
+  opacity: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sunset-gallery-tile:hover img {
+    transform: scale(1.035);
+  }
+}
+
+@media (min-width: 56rem) {
+  .sunset-gallery-container {
+    width: min(84vw, 85rem);
+  }
+
+  .sunset-gallery-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sunset-heading {
+  margin-bottom: clamp(1.75rem, 4vw, 3.25rem);
+  text-align: center;
+}
+
+.sunset-gold-heading {
+  font-family: 'Moul Local', 'Moul', 'Moulpali', serif;
+}
+
+.sunset-heading,
+.sunset-program-date,
+.sunset-date-en {
+  text-shadow: 0 1px 6px rgb(var(--royal-ivory));
+}
+
+.sunset-heading h2.sunset-gold-heading,
+.sunset-date-heading {
+  font-size: clamp(1.5rem, 4.8vw, 3.25rem);
+  line-height: 1.65;
+}
+
+.sunset-eyebrow {
+  color: rgb(var(--royal-muted));
+  font-family: var(--sunset-serif);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: clamp(0.9rem, 2vw, 1.125rem);
+}
+
+.sunset-date-en {
+  color: rgb(var(--royal-ink));
+  font-size: clamp(1.125rem, 3vw, 1.875rem);
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+
+.sunset-panel {
+  border-radius: clamp(1.125rem, 3vw, 1.9rem);
+  --kbach-card-radius: clamp(1.125rem, 3vw, 1.9rem);
+}
+
+.sunset-couple-card {
+  border-radius: 0.75rem;
+}
+
+.couple-portrait {
+  position: relative;
+  width: min(100%, 19rem);
+  filter: drop-shadow(0 4px 5px rgb(97 57 14 / 0.24));
+}
+
+.couple-portrait-opening {
+  position: absolute;
+  inset: 9.83% 9.01% 6.58%;
+  background: #f3dfb8;
+}
+
+@media (max-width: 47.99rem) {
+  .sunset-couple-card {
+    padding: clamp(0.625rem, 3vw, 1.25rem) clamp(0.375rem, 2vw, 1rem);
+  }
+
+  .couple-portrait {
+    width: min(100%, clamp(6.5rem, 29vw, 13.5rem));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .couple-portrait-photo {
+    animation: couple-portrait-zoom 7s ease-in-out infinite;
+  }
+}
+
+@keyframes couple-portrait-zoom {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+.wedding-card-section {
+  padding: clamp(1.125rem, 5vw, 4rem) clamp(0.5rem, 3vw, 1.75rem) clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.wedding-card {
+  --wedding-card-gold: #f1cf78;
+  --wedding-card-muted: #e1d8b5;
+  --wedding-card-line: #d8b45b;
+  --wedding-card-khmer-text: 'Khmer OS Siemreap', 'Khmer UI', 'Battambang', sans-serif;
+  --wedding-card-khmer-display: 'Khmer OS Muol Light', 'Moul Local', serif;
+  width: min(100%, 52rem);
+  margin-inline: auto;
+  padding: clamp(0.875rem, 3.8vw, 2.25rem) clamp(0.5rem, 2.6vw, 2.25rem);
+  border: 1px solid var(--wedding-card-line);
+  border-radius: 22px;
+  background: linear-gradient(150deg, #68754a, #4e5b36 45%, #354126);
+  color: var(--wedding-card-gold);
+  text-align: center;
+  text-shadow: 0 -1px 0 rgb(255 240 184 / 0.4), 0 2px 2px rgb(22 29 12 / 0.55);
+  overflow-wrap: anywhere;
+}
+
+.wedding-card-parents,
+.wedding-card-name-km {
+  text-shadow: 0 -1px 0 rgb(255 240 184 / 0.45), 0 1px 0 #8c681d, 0 2px 2px rgb(22 29 12 / 0.55);
+}
+
+.wedding-card-title {
+  width: min(100%, clamp(17rem, 64vw, 32rem));
+  margin-inline: auto;
+}
+
+.wedding-card-family-row,
+.wedding-card-names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(1.875rem, 5.2vw, 3.5rem) minmax(0, 1fr);
+  column-gap: clamp(0.25rem, 1.65vw, 1.25rem);
+}
+
+.wedding-card-family-row {
+  margin-block-start: clamp(0.375rem, 1vw, 0.75rem);
+}
+
+.wedding-card-family-row:empty {
+  display: none;
+}
+
+.wedding-card-parents {
+  grid-column: var(--name-column);
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  color: #f1cf78;
+  text-align: start;
+}
+
+.wedding-card-names {
+  align-items: center;
+  row-gap: clamp(0.125rem, 0.5vw, 0.375rem);
+  margin-block: clamp(0.875rem, 3.6vw, 1.875rem);
+}
+
+.wedding-card-person {
+  display: contents;
+}
+
+.wedding-card-groom {
+  --name-column: 1;
+}
+
+.wedding-card-bride {
+  --name-column: 3;
+}
+
+.wedding-card-person > * {
+  grid-column: var(--name-column);
+  min-width: 0;
+}
+
+.wedding-card-label {
+  grid-row: 1;
+  font-family: var(--wedding-card-khmer-display);
+}
+
+.wedding-card-parents,
+.wedding-card-label {
+  font-size: clamp(0.625rem, 2.55vw, 1.0625rem);
+  line-height: 1.8;
+}
+
+.wedding-card-name-km {
+  grid-row: 2;
+  font-family: var(--wedding-card-khmer-display);
+  font-size: clamp(0.6875rem, 3.55vw, 1.875rem);
+  line-height: 1.8;
+}
+
+.wedding-card-name-en {
+  grid-row: 3;
+  color: var(--wedding-card-muted);
+  font-size: clamp(0.75rem, 2.9vw, 1.375rem);
+  font-style: italic;
+  line-height: 1.25;
+}
+
+.wedding-card-heart {
+  grid-area: 2 / 2;
+  display: grid;
+  place-items: center;
+  width: clamp(1.875rem, 5.2vw, 3.5rem);
+}
+
+.wedding-card-heart svg {
+  width: 78%;
+  height: auto;
+  filter: drop-shadow(0 1px 0 #fff5d6) drop-shadow(0 2px 1px rgb(135 82 15 / 0.28));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wedding-card-heart svg {
+    animation: wedding-heart-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes wedding-heart-pulse {
+  0%, 28%, 43%, 100% { transform: scale(1); }
+  15% { transform: scale(1.14); }
+  35% { transform: scale(1.07); }
+}
+
+.wedding-card-date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.375rem, 2vw, 1rem);
+  color: var(--wedding-card-muted);
+  font-family: var(--wedding-card-khmer-text);
+  font-size: clamp(0.6875rem, 2.55vw, 1rem);
+  line-height: 1.75;
+}
+
+.wedding-card-date > span {
+  min-width: 0;
+}
+
+.sunset-muted-copy {
+  color: rgb(var(--royal-muted));
+}
+
+.sunset-message-frame {
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  border-radius: 0.75rem;
+  background: rgb(var(--royal-ivory));
+}
+
+.invitation-scene .sunset-gold-copy {
+  color: var(--invitation-text-gold);
+  text-shadow: none;
+}
+
+.sunset-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.sunset-countdown {
+  --countdown-gap: clamp(0.35rem, 1vw, 0.9rem);
+  text-align: center;
+  font-size: 0;
+}
+
+.sunset-countdown-tile {
+  display: inline-block;
+  width: calc(25% - var(--countdown-gap));
+  min-height: clamp(9rem, 17vw, 13rem);
+  margin-inline: calc(var(--countdown-gap) / 2);
+  padding: clamp(0.75rem, 2vw, 1.5rem) 0.125rem;
+  vertical-align: top;
+  text-align: center;
+}
+
+.sunset-countdown-tile .sunset-medallion {
+  display: grid;
+  margin-inline: auto;
+  margin-bottom: 0.65rem;
+}
+
+.sunset-medallion {
+  display: inline-grid;
+  width: clamp(2.55rem, 6vw, 4rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--scene-line);
+  border-radius: 50%;
+  background: var(--royal-metal-face);
+  color: rgb(var(--royal-ink));
+  box-shadow: inset 0 1px 0 #fff7d3, inset 0 -2px 0 rgb(150 95 22 / 0.21);
+}
+
+.sunset-medallion svg {
+  width: 46%;
+  height: 46%;
+}
+
+.sunset-countdown-value {
+  display: block;
+  font-family: var(--sunset-serif);
+  font-size: clamp(2.6rem, 6.5vw, 4.85rem);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 700;
+  line-height: 0.95;
+}
+
+.sunset-countdown-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0 0.375rem;
+  color: rgb(var(--royal-muted));
+  font-family: var(--sunset-serif);
+  font-size: clamp(0.875rem, 1.9vw, 1.125rem);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-top: 0.55rem;
+}
+
+.sunset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+}
+
+.sunset-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  color: rgb(var(--royal-ink));
+  padding: 0.625rem 1.05rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.sunset-button:not(.sunset-button-primary) {
+  border: 1px solid rgb(var(--royal-gold));
+  background: rgb(var(--royal-ivory));
+}
+
+.sunset-button svg,
+.sunset-program-details svg,
+.sunset-venue-hall svg,
+.sunset-bank-name svg,
+.sunset-copy svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.sunset-button:not(.sunset-button-primary):hover,
+.sunset-copy:hover {
+  background-color: rgb(var(--royal-champagne));
+}
+
+.sunset-button:focus-visible,
+.sunset-copy:focus-visible {
+  outline: 2px solid rgb(var(--royal-ink));
+  outline-offset: 4px;
+}
+
+.sunset-program {
+  max-width: 49rem;
+}
+
+.sunset-program-list {
+  display: grid;
+  gap: clamp(0.75rem, 2vw, 1.35rem);
+}
+
+.sunset-program-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.75rem, 3vw, 1.65rem);
+  padding: clamp(0.9rem, 2.8vw, 1.55rem);
+  border-left: 4px solid rgb(var(--royal-gold));
+}
+
+.sunset-program-item .sunset-medallion {
+  border-width: 2px;
+}
+
+.sunset-program-item h3 {
+  font-size: clamp(1rem, 3vw, 1.65rem);
+  line-height: 1.65;
+}
+
+.sunset-program-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 1rem;
+  color: rgb(var(--royal-muted));
+  font-size: 0.875rem;
+}
+
+.sunset-program-details p,
+.sunset-bank-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.sunset-program-details svg,
+.sunset-bank-name svg {
+  align-self: center;
+  color: rgb(var(--royal-muted));
+}
+
+.sunset-program-date {
+  margin-top: 0.125rem;
+  color: rgb(var(--royal-ink));
+  font-size: 0.875rem;
+}
+
+.sunset-venue-card {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 3vw, 1.75rem);
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  text-align: center;
+}
+
+.sunset-venue-card-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--scene-line);
+  border-radius: 0.75rem;
+  background: rgb(var(--royal-champagne));
+}
+
+.sunset-venue-card-photo img,
+.sunset-photo-placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sunset-photo-placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  color: rgb(var(--royal-muted));
+  background: radial-gradient(ellipse at 50% 46%, rgb(var(--royal-ivory)), rgb(var(--royal-champagne)) 95%);
+}
+
+.sunset-photo-placeholder svg {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.sunset-gift-panel {
+  min-width: 0;
+  border-width: 2px;
+  padding: clamp(1rem, 3.4vw, 2.3rem);
+}
+
+.sunset-venue-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+
+.sunset-venue-card-content h3 {
+  font-size: clamp(1.3rem, 3.5vw, 2.35rem);
+}
+
+.sunset-venue-name {
+  color: rgb(var(--royal-muted));
+  font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+  font-weight: 700;
+}
+
+.sunset-inset {
+  border-radius: 0.9rem;
+  --kbach-card-radius: 0.9rem;
+  padding: 0.9rem;
+}
+
+.sunset-inset:not(.royal-gold-panel) {
+  border: 1px solid var(--scene-line);
+  background-color: rgb(var(--royal-background));
+  box-shadow: inset 0 1px 0 rgb(var(--royal-ivory)), inset 0 -1px 0 rgb(150 95 22 / 0.16);
+}
+
+.sunset-venue-view {
+  min-width: min(100%, 13rem);
+  margin-top: clamp(1rem, 3vw, 1.75rem);
+}
+
+.sunset-gift {
+  max-width: 52rem;
+}
+
+.sunset-gift-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 2.25rem);
+  text-align: center;
+}
+
+.sunset-gift-message {
+  order: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.sunset-gift-message > .sunset-medallion {
+  width: 2.7rem;
+  margin-bottom: 0.75rem;
+}
+
+.sunset-gift-translation {
+  margin-top: 0.5rem;
+  color: rgb(var(--royal-muted));
+  font-size: 1.1rem;
+  font-style: italic;
+}
+
+.sunset-qr {
+  order: 1;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.sunset-qr-title {
+  color: rgb(var(--royal-ink));
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.sunset-qr-image {
+  width: min(100%, 15rem);
+  padding: 0.9rem;
+  border: 2px solid rgb(var(--royal-gold));
+  border-radius: 1rem;
+  background: rgb(var(--royal-ivory));
+}
+
+.sunset-qr-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sunset-bank {
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.sunset-bank-name {
+  color: rgb(var(--royal-ink));
+  font-weight: 700;
+}
+
+.sunset-bank-holder {
+  margin-top: 0.25rem;
+  color: rgb(var(--royal-ink));
+  font-size: 0.875rem;
+}
+
+.sunset-bank-number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.15rem 0.2rem 0.15rem 0.65rem;
+  border: 1px solid var(--scene-line);
+  border-radius: 0.65rem;
+  background: rgb(var(--royal-ivory));
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.sunset-copy {
+  display: inline-grid;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  color: rgb(var(--royal-ink));
+  transition: background-color 160ms ease;
+}
+
+.sunset-copy-status {
+  color: rgb(var(--royal-ink));
+  font-size: 0.875rem;
+}
+
+.sunset-copy-status:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 39.99rem) {
+  .sunset-countdown-value {
+    font-size: clamp(2rem, 8vw, 2.6rem);
+  }
+
+  .sunset-countdown-label {
+    gap: 0 0.15rem;
+    font-size: clamp(0.625rem, 2.5vw, 0.875rem);
+    letter-spacing: 0;
+  }
+}
+
+

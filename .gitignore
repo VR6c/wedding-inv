@@ -1,0 +1,12 @@
+/node_modules/
+/dist/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+/.vercel/
+
+/.github/modernize/.runtime/
+/qa-admin-dashboard.png
+/qa-mobile-cover.png

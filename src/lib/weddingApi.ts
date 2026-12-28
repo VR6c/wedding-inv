@@ -1,0 +1,353 @@
+import {
+  getDemoPublicInvitationPayload,
+  loadDemoState,
+  recordDemoInvitationEvent,
+  saveDemoState,
+  submitDemoGuestRsvp,
+} from './demoStore'
+import { apiRequest, isMongoConfigured } from './backend'
+import { compressImageFile, validateUploadFile } from './imageCompression'
+import { generateInvitationToken } from './utils'
+import type {
+  GiftSettings,
+  GuestType,
+  GuestWithInvitation,
+  InvitationActivity,
+  PublicInvitationPayload,
+  RsvpStatus,
+  WeddingMediaItem,
+  WeddingProgramItem,
+  WeddingSettings,
+  WeddingVenue,
+} from '../types/wedding'
+
+export interface AdminSnapshot {
+  settings: WeddingSettings
+  programs: WeddingProgramItem[]
+  gallery: WeddingMediaItem[]
+  venue: WeddingVenue
+  gift: GiftSettings
+  guests: GuestWithInvitation[]
+  activity: InvitationActivity[]
+}
+
+export async function fetchInvitationByToken(token: string): Promise<PublicInvitationPayload> {
+  if (!isMongoConfigured) return getDemoPublicInvitationPayload(token)
+  return apiRequest<PublicInvitationPayload>('invitation', {}, { token: token.trim() })
+}
+
+export async function trackInvitationEvent(
+  token: string,
+  eventType: InvitationActivity['eventType']
+): Promise<void> {
+  if (!token) return
+  if (!isMongoConfigured) return recordDemoInvitationEvent(token, eventType)
+  await apiRequest<void>('invitation-event', {
+    method: 'POST',
+    body: JSON.stringify({ token: token.trim(), eventType }),
+  })
+}
+
+export async function submitGuestRsvp(
+  token: string,
+  status: RsvpStatus,
+  guestsCount: number,
+  note: string
+): Promise<void> {
+  if (!isMongoConfigured) return submitDemoGuestRsvp(token, status, guestsCount, note)
+  await apiRequest<void>('rsvp', {
+    method: 'POST',
+    body: JSON.stringify({ token: token.trim(), status, guestsCount, note }),
+  })
+}
+
+export async function signInAdmin(email: string, password: string): Promise<void> {
+  if (!isMongoConfigured) {
+    if (!email.trim() || !password.trim()) throw new Error('Please enter email and password.')
+    sessionStorage.setItem('khmer_wedding_demo_admin', email.trim())
+    return
+  }
+  await apiRequest<void>('admin-login', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim(), password }),
+  })
+}
+
+export async function signOutAdmin(): Promise<void> {
+  if (!isMongoConfigured) {
+    sessionStorage.removeItem('khmer_wedding_demo_admin')
+    return
+  }
+  await apiRequest<void>('admin-logout', { method: 'POST' })
+}
+
+export async function getAdminSession(): Promise<{ authenticated: boolean; email: string | null }> {
+  if (!isMongoConfigured) {
+    const email = sessionStorage.getItem('khmer_wedding_demo_admin')
+    return { authenticated: Boolean(email), email }
+  }
+  return apiRequest('admin-session')
+}
+
+export async function fetchAdminSnapshot(): Promise<AdminSnapshot> {
+  if (!isMongoConfigured) return loadDemoState()
+  return apiRequest<AdminSnapshot>('admin-snapshot')
+}
+
+export async function upsertGuestWithInvitation(input: {
+  id?: string
+  nameKm: string
+  nameEn: string
+  guestType: GuestType
+  phone: string
+  notes: string
+  expectedPartySize: number
+  isActive?: boolean
+}): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    const now = new Date().toISOString()
+    if (input.id) {
+      const index = state.guests.findIndex((guest) => guest.id === input.id)
+      if (index !== -1) {
+        const previous = state.guests[index]
+        state.guests[index] = {
+          ...previous,
+          nameKm: input.nameKm,
+          nameEn: input.nameEn,
+          guestType: input.guestType,
+          phone: input.phone,
+          notes: input.notes,
+          expectedPartySize: input.expectedPartySize,
+          updatedAt: now,
+          invitation: previous.invitation
+            ? { ...previous.invitation, isActive: input.isActive ?? previous.invitation.isActive }
+            : null,
+        }
+      }
+    } else {
+      const guestId = `guest-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      state.guests.unshift({
+        id: guestId,
+        nameKm: input.nameKm,
+        nameEn: input.nameEn,
+        guestType: input.guestType,
+        phone: input.phone,
+        notes: input.notes,
+        expectedPartySize: input.expectedPartySize,
+        createdAt: now,
+        invitation: {
+          id: `inv-${Date.now()}`,
+          guestId,
+          token: generateInvitationToken(12),
+          isActive: input.isActive ?? true,
+          openedAt: null,
+          openCount: 0,
+          rsvpStatus: 'pending',
+          rsvpGuestsCount: null,
+          rsvpNote: null,
+          rsvpAt: null,
+          createdAt: now,
+        },
+      })
+    }
+    saveDemoState(state)
+    return
+  }
+  await apiRequest<void>('admin-guest', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export async function bulkImportGuests(
+  rows: Array<{
+    nameKm: string
+    nameEn: string
+    guestType: GuestType
+    phone: string
+    notes: string
+    expectedPartySize: number
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0
+  if (!isMongoConfigured) {
+    for (const row of rows) await upsertGuestWithInvitation(row)
+    return rows.length
+  }
+  const result = await apiRequest<{ count: number }>('admin-guests-import', {
+    method: 'POST',
+    body: JSON.stringify({ rows }),
+  })
+  return result.count
+}
+
+export async function toggleInvitationStatus(invitationId: string, isActive: boolean): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    const guest = state.guests.find((item) => item.invitation?.id === invitationId)
+    if (guest?.invitation) guest.invitation.isActive = isActive
+    saveDemoState(state)
+    return
+  }
+  await apiRequest<void>('admin-invitation-status', {
+    method: 'POST',
+    body: JSON.stringify({ invitationId, isActive }),
+  })
+}
+
+export async function regenerateInvitationToken(invitationId: string): Promise<string> {
+  if (!isMongoConfigured) {
+    const token = generateInvitationToken(12)
+    const state = loadDemoState()
+    const guest = state.guests.find((item) => item.invitation?.id === invitationId)
+    if (guest?.invitation) guest.invitation.token = token
+    saveDemoState(state)
+    return token
+  }
+  const result = await apiRequest<{ token: string }>('admin-invitation-regenerate', {
+    method: 'POST',
+    body: JSON.stringify({ invitationId }),
+  })
+  return result.token
+}
+
+export async function deleteGuest(guestId: string): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.guests = state.guests.filter((guest) => guest.id !== guestId)
+    saveDemoState(state)
+    return
+  }
+  await apiRequest<void>('admin-guest-delete', {
+    method: 'POST',
+    body: JSON.stringify({ guestId }),
+  })
+}
+
+async function save(operation: string, value: unknown): Promise<void> {
+  await apiRequest<void>(operation, { method: 'POST', body: JSON.stringify(value) })
+}
+
+export async function saveWeddingSettings(settings: WeddingSettings): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.settings = { ...settings, updatedAt: new Date().toISOString() }
+    saveDemoState(state)
+    return
+  }
+  await save('admin-settings', { settings })
+}
+
+export async function saveWeddingPrograms(programs: WeddingProgramItem[]): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.programs = programs
+    saveDemoState(state)
+    return
+  }
+  await save('admin-programs', { programs })
+}
+
+export async function saveWeddingVenue(venue: WeddingVenue): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.venue = { ...venue, updatedAt: new Date().toISOString() }
+    saveDemoState(state)
+    return
+  }
+  await save('admin-venue', { venue })
+}
+
+export async function saveGiftSettings(gift: GiftSettings): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.gift = { ...gift, updatedAt: new Date().toISOString() }
+    saveDemoState(state)
+    return
+  }
+  await save('admin-gift', { gift })
+}
+
+export async function uploadWeddingMediaFile(
+  file: File,
+  kind: 'image' | 'video' | 'audio',
+  folder: string
+): Promise<{ url: string; storagePath: string; width?: number; height?: number }> {
+  const validation = validateUploadFile(file, kind)
+  if (!validation.valid) throw new Error(validation.error)
+
+  let uploadFile = file
+  let width: number | undefined
+  let height: number | undefined
+  if (kind === 'image') {
+    const compressed = await compressImageFile(file, isMongoConfigured ? 1800 : 1400, 0.82)
+    uploadFile = new File([compressed.blob], `${file.name.replace(/\.[^.]+$/, '')}.${compressed.extension}`, {
+      type: compressed.blob.type,
+    })
+    width = compressed.width
+    height = compressed.height
+  }
+
+  if (isMongoConfigured && uploadFile.size > 4 * 1024 * 1024) {
+    throw new Error('MongoDB media uploads must be 4 MB or smaller on the current Vercel setup.')
+  }
+
+  if (!isMongoConfigured) {
+    if (kind === 'image') {
+      const url = await new Promise<string>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.readAsDataURL(uploadFile)
+      })
+      return { url, storagePath: `demo/${folder}/${uploadFile.name}`, width, height }
+    }
+    return { url: URL.createObjectURL(file), storagePath: `demo/${folder}/${file.name}` }
+  }
+
+  const form = new FormData()
+  form.append('file', uploadFile)
+  form.append('kind', kind)
+  form.append('folder', folder)
+  const result = await apiRequest<{ url: string; storagePath: string }>('admin-media-upload', {
+    method: 'POST',
+    body: form,
+  })
+  return { ...result, width, height }
+}
+
+export async function addGalleryPhoto(
+  item: Omit<WeddingMediaItem, 'id' | 'createdAt'>
+): Promise<WeddingMediaItem> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    const created = { ...item, id: `gal-${Date.now()}`, createdAt: new Date().toISOString() }
+    state.gallery.push(created)
+    saveDemoState(state)
+    return created
+  }
+  return apiRequest<WeddingMediaItem>('admin-gallery-add', {
+    method: 'POST',
+    body: JSON.stringify({ item }),
+  })
+}
+
+export async function saveGalleryOrder(items: WeddingMediaItem[]): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.gallery = items.map((item, index) => ({ ...item, sortOrder: index + 1 }))
+    saveDemoState(state)
+    return
+  }
+  await save('admin-gallery-order', { items })
+}
+
+export async function deleteGalleryPhoto(item: WeddingMediaItem): Promise<void> {
+  if (!isMongoConfigured) {
+    const state = loadDemoState()
+    state.gallery = state.gallery.filter((photo) => photo.id !== item.id)
+    saveDemoState(state)
+    return
+  }
+  await apiRequest<void>('admin-gallery-delete', {
+    method: 'POST',
+    body: JSON.stringify({ id: item.id, storagePath: item.storagePath }),
+  })
+}

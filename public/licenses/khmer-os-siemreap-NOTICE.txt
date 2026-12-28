@@ -1,0 +1,6 @@
+Khmer OS Siemreap © 2007 Danh Hong.
+Distributed under the GNU Lesser General Public License, version 2.1 or later.
+The full version 2.1 license is included in khmer-os-muol-light-LGPL-2.1.txt.
+
+Unmodified font from the Khmer Software Initiative:
+https://github.com/KhmerSoftwareInitiative/khmer-unicode-fonts/blob/master/fonts/v5.0/KhmerOS_siemreap.ttf

@@ -1,0 +1,491 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Khmer OS Muol Light © 2007 Danh Hong, LGPL-2.1-or-later. */
+@font-face {
+  font-family: 'Khmer OS Muol Light';
+  src: url('./assets/khmer-os-muol-light.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --royal-background: 62 73 43; /* #3E492B — deep olive */
+    --royal-ivory: 78 91 54; /* #4E5B36 — olive */
+    --royal-champagne: 101 112 68; /* #657044 — light olive */
+    --royal-ink: 250 246 224; /* #FAF6E0 — warm ivory */
+    --royal-muted: 225 216 181; /* #E1D8B5 — muted champagne */
+    --royal-gold: 216 180 91; /* #D8B45B */
+    --invitation-text-gold: #ffd222;
+    --royal-button: 116 126 77; /* #747E4D */
+    --royal-panel-face: linear-gradient(150deg, #68754a, #4e5b36 38%, #354126);
+    --royal-metal-face: linear-gradient(180deg, #ffefb5, #f8d988 46%, #ebbf61 50%, #d5a34a);
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: rgb(var(--royal-background));
+    color: rgb(var(--royal-ink));
+    font-family: 'Kantumruy Pro', 'Battambang', system-ui, sans-serif;
+    overflow-x: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Khmer Typography Safeguards: Prevent superscript vowel / subscript consonant clipping */
+.khmer-heading {
+  font-family: 'Moul', 'Moulpali', serif;
+  line-height: 1.85;
+  letter-spacing: 0;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  overflow: visible;
+}
+
+.khmer-display {
+  font-family: 'Moulpali', 'Moul', serif;
+  line-height: 1.8;
+  letter-spacing: 0;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+  overflow: visible;
+}
+
+.khmer-body {
+  font-family: 'Kantumruy Pro', 'Battambang', sans-serif;
+  line-height: 1.85;
+  letter-spacing: 0;
+}
+
+.en-heading {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.royal-gold-heading,
+.sunset-gold-heading,
+.sunset-countdown-value {
+  color: #f1cf78;
+  text-shadow: 0 -1px 0 #fff0b8, 0 1px 0 #8c681d, 0 2px 3px rgb(22 29 12 / 0.55);
+}
+
+.royal-gold-panel,
+.sunset-panel {
+  border: 1px solid;
+  border-color: #e0ba6b #c59845 #ad7930 #d9ae5a;
+  background: var(--royal-panel-face);
+  box-shadow:
+    inset 0 1px 0 rgb(255 244 199 / 0.28),
+    inset 0 -2px 0 rgb(28 36 17 / 0.34),
+    0 2px 0 rgb(42 49 25 / 0.5),
+    0 0.65rem 1.5rem rgb(17 23 10 / 0.34);
+}
+
+.royal-bevel-frame {
+  position: relative;
+  isolation: isolate;
+  border: clamp(0.25rem, 0.55vw, 0.4375rem) solid transparent;
+  border-radius: 0.9rem;
+  background:
+    var(--royal-panel-face) padding-box,
+    var(--royal-metal-face) border-box;
+  box-shadow:
+    inset 0 0 0 1px rgb(112 69 19 / 0.55),
+    0 0 0 1px #b17c2a,
+    0 2px 0 1px #9b6824,
+    0 0.5rem 1rem rgb(var(--royal-ink) / 0.2);
+}
+
+.royal-gold-action,
+.sunset-button-primary {
+  border: 1px solid #a97725;
+  background-color: #ebbf61;
+  background-image: var(--royal-metal-face);
+  color: #3d2b0d;
+  text-shadow: 0 1px 0 rgb(255 249 215 / 0.75);
+  box-shadow: inset 0 1px 0 #fff7d3, inset 0 -2px 0 #ae792d, 0 2px 4px rgb(92 55 12 / 0.28);
+}
+
+.royal-gold-action:not(:disabled):hover,
+.sunset-button-primary:not(:disabled):hover {
+  background-image: linear-gradient(180deg, #fff6d4, #ffe19a 46%, #f8cc72 50%, #e1ae51);
+}
+
+.royal-gold-action:focus-visible {
+  outline: 2px solid rgb(var(--royal-gold));
+  outline-offset: 3px;
+}
+
+html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.invitation-cover-scene {
+  touch-action: pinch-zoom;
+  background-color: rgb(var(--royal-background));
+}
+
+.invitation-page-border {
+  --page-frame-inset: clamp(0.5rem, 2.5vmin, 1.25rem);
+  --page-frame-radius: clamp(1rem, 3.2vmin, 1.5rem);
+  --page-frame-gap: clamp(0.1875rem, 0.65vmin, 0.375rem);
+  position: absolute;
+  inset: max(var(--page-frame-inset), env(safe-area-inset-top))
+    max(var(--page-frame-inset), env(safe-area-inset-right))
+    max(var(--page-frame-inset), env(safe-area-inset-bottom))
+    max(var(--page-frame-inset), env(safe-area-inset-left));
+  z-index: 10;
+  overflow: hidden;
+  border: 2px solid #d6a737;
+  border-color: #e6b94c #cf9e37 #b78025 #e7bd50;
+  border-radius: var(--page-frame-radius);
+  box-shadow: 0 0 0 1px rgb(115 70 13 / 0.26), 0 0 0.85rem rgb(227 167 42 / 0.38);
+}
+
+.invitation-page-border::after {
+  position: absolute;
+  inset: var(--page-frame-gap);
+  z-index: 12;
+  border: 1px solid rgb(169 115 25 / 0.65);
+  border-radius: calc(var(--page-frame-radius) - var(--page-frame-gap) - 2px);
+  box-shadow: 0 0 1px rgb(255 238 155 / 0.9), inset 0 0 0.4rem rgb(230 174 55 / 0.16);
+  pointer-events: none;
+  content: '';
+}
+
+.kbach-frame-corners {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.kbach-frame-corner {
+  position: absolute;
+  width: var(--kbach-corner-size, clamp(2.25rem, 5vw, 3.75rem));
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 1px rgb(85 48 10 / 0.38));
+}
+
+.kbach-frame-corner--top-left {
+  top: 0;
+  left: 0;
+}
+
+.kbach-frame-corner--top-right {
+  top: 0;
+  right: 0;
+}
+
+.kbach-frame-corner--bottom-left {
+  bottom: 0;
+  left: 0;
+}
+
+.kbach-frame-corner--bottom-right {
+  right: 0;
+  bottom: 0;
+}
+
+.kbach-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.invitation-scene .kbach-card > .kbach-frame-corners {
+  display: none;
+}
+
+.invitation-scene .sunset-inset,
+.invitation-scene .royal-gold-panel {
+  position: relative;
+  isolation: isolate;
+}
+
+.invitation-scene .kbach-card::after,
+.invitation-scene .sunset-inset::after,
+.invitation-scene .royal-gold-panel::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border: clamp(1.5rem, 6vw, 3.5rem) solid transparent;
+  border-image-source: url('./assets/ornate-khmer-gold-border-frame.png');
+  border-image-slice: 30%;
+  border-image-width: 1;
+  border-image-repeat: stretch;
+  pointer-events: none;
+  content: '';
+}
+
+.invitation-cover-viewport {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  background:
+    linear-gradient(180deg, rgb(var(--royal-ivory) / 0.34), rgb(var(--royal-ivory) / 0.24) 54%, rgb(var(--royal-ivory) / 0.4)),
+    url('./assets/angkor-wat-sunrise.png') center / cover no-repeat;
+  background-clip: padding-box;
+}
+
+.invitation-cover-panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  height: 100%;
+  background: linear-gradient(155deg, #677449f2, #4c5935f5 42%, #354126f2);
+  overflow-wrap: anywhere;
+}
+
+.invitation-cover-content {
+  min-height: 100%;
+  padding: clamp(1.25rem, 4dvh, 2.75rem) clamp(1rem, 5vw, 2.75rem);
+  transform: scale(var(--cover-scale, 1));
+  transform-origin: center;
+}
+
+@media (min-width: 36rem) and (min-height: 38rem) {
+  .invitation-cover-content {
+    justify-content: space-between;
+  }
+}
+
+.invitation-cover-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.invitation-cover-divider,
+.invitation-cover-names,
+.invitation-cover-details,
+.invitation-cover-date,
+.invitation-cover-action {
+  margin-block-start: clamp(0.25rem, 1.7dvh, 1rem);
+}
+
+.invitation-cover-divider {
+  margin-block-start: 0;
+  margin-block-end: clamp(0.125rem, 1dvh, 0.75rem);
+}
+
+.invitation-cover-title {
+  width: min(100%, 21rem, 48dvh);
+}
+
+:is(.invitation-cover-scene, .invitation-scene, .invitation-gallery-lightbox) .invitation-gold-lettering {
+  color: var(--invitation-text-gold);
+  text-shadow: none;
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media screen and (forced-colors: none) {
+    :is(.invitation-cover-scene, .invitation-scene, .invitation-gallery-lightbox) .invitation-gold-lettering {
+      background-image: linear-gradient(
+        180deg,
+        #fff398 15%,
+        #ffe33c 30%,
+        #ffcb16 41%,
+        #e6a303 49%,
+        #ffe65e 54%,
+        #ffc719 63%,
+        #eeac09 75%,
+        #d58c03 92%
+      );
+      background-origin: content-box;
+      /* Repeat the same reflection on each line of wrapped text. */
+      background-size: 100% 1lh;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: url('#invitation-gold-bevel') drop-shadow(0.025em 0.08em 0.07em rgb(79 36 0 / 0.72));
+    }
+  }
+}
+
+.invitation-cover-person {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (min-width: 64rem) {
+  .invitation-cover-names {
+    display: grid;
+    width: min(100%, 44rem);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    justify-items: center;
+    column-gap: clamp(0.75rem, 1.4vw, 1.25rem);
+    margin-block-start: clamp(1rem, 30dvh - 10rem, 7rem);
+  }
+
+  .invitation-cover-details {
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+}
+
+.golden-falling-star {
+  position: absolute;
+  top: -1rem;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 0.2rem rgb(255 202 68 / 0.9));
+  animation: golden-star-fall linear infinite;
+}
+
+.golden-star-light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #fffce8 12%, #ffe17a 45%, #edaa23 78%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: golden-star-twinkle ease-in-out infinite;
+}
+
+@keyframes golden-star-fall {
+  0% { transform: translate3d(-0.5rem, 0, 0) rotate(-15deg); opacity: 0; }
+  8%, 87% { opacity: 1; }
+  35% { transform: translate3d(0.75rem, 35dvh, 0) rotate(15deg); }
+  68% { transform: translate3d(-0.375rem, 68dvh, 0) rotate(45deg); }
+  100% { transform: translate3d(0.5rem, calc(100dvh + 1rem), 0) rotate(75deg); opacity: 0; }
+}
+
+@keyframes golden-star-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.78); }
+  48% { opacity: 1; transform: scale(1.12); }
+}
+
+@media (max-height: 38rem) {
+  .invitation-cover-panel .khmer-heading,
+  .invitation-cover-panel .khmer-display {
+    padding-block: 0.1rem;
+    line-height: 1.55;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 34rem) and (min-width: 32rem) {
+  .invitation-cover-content {
+    flex-direction: row;
+    gap: 1rem;
+  }
+
+  .invitation-cover-details {
+    margin-block-start: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .golden-particles {
+    display: none;
+  }
+}
+
+.invitation-guest-nameplate {
+  display: grid;
+  place-items: center;
+  background: url('./assets/ornate-gold-khmer-nameplate-olive-green.png') center / 100% 100% no-repeat;
+}
+
+.invitation-guest-nameplate::before,
+.invitation-guest-nameplate-content {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
+.invitation-guest-nameplate::before {
+  content: '';
+  aspect-ratio: 3 / 1;
+}
+
+.invitation-guest-nameplate-content {
+  min-width: 0;
+  padding: max(0.875rem, 4.5%) 16%;
+  overflow-wrap: anywhere;
+}
+
+.invitation-cover-guest-khmer {
+  font-family: 'Khmer OS Muol Light', 'Moulpali', 'Moul', serif;
+}
+
+.lotus-pattern::before,
+.silk-texture::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: url('./assets/ornate-golden-khmer-lotus-emblem.png') center top /
+    clamp(9rem, 18vw, 16rem) auto repeat;
+  border-radius: inherit;
+  opacity: 0.11;
+  pointer-events: none;
+  content: '';
+}
+
+/* Subtle handmade Khmer silk & paper texture */
+.silk-texture {
+  position: relative;
+  isolation: isolate;
+  background-color: rgb(var(--royal-background));
+  background-image:
+    radial-gradient(circle at 50% 18%, rgb(var(--royal-ivory) / 0.92), transparent 75%),
+    repeating-linear-gradient(
+      90deg,
+      rgb(var(--royal-gold) / 0.045) 0px,
+      rgb(var(--royal-gold) / 0.045) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgb(var(--royal-gold) / 0.035) 0px,
+      rgb(var(--royal-gold) / 0.035) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+.champagne-silk {
+  background-color: rgb(var(--royal-champagne));
+  background-image:
+    radial-gradient(ellipse at top, rgb(var(--royal-ivory) / 0.7), transparent 70%),
+    repeating-linear-gradient(
+      45deg,
+      rgb(var(--royal-gold) / 0.03) 0px,
+      rgb(var(--royal-gold) / 0.03) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Custom subtle scrollbars for admin & modals */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgb(var(--royal-background));
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--royal-gold) / 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--royal-gold));
+}
