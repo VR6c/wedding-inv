@@ -1,6 +1,6 @@
 # Khmer Traditional Digital Wedding Invitation & Admin Dashboard
 
-A production-ready, culturally authentic Cambodian royal wedding invitation web application built with **React + Vite + TypeScript**, **Tailwind CSS**, **Framer Motion**, **Lucide React**, and **MongoDB Atlas** (documents + GridFS media), backed by a secure Vercel Function API.
+A production-ready, culturally authentic Cambodian royal wedding invitation web application built with **React + Vite + TypeScript**, **Tailwind CSS**, **Framer Motion**, **Lucide React**, and **Neon Postgres** (data + uploaded media), backed by a secure Vercel Function API.
 
 ---
 
@@ -41,7 +41,7 @@ When `.env` is not configured, the app runs in **Local Demo Mode** using `localS
 - Invalid Invitation State: `/invite/INVALID-TOKEN`
 - Admin Dashboard: `/admin` (via `/admin/login`)
 
-To test MongoDB locally, copy `.env.example` to `.env.local`, fill in the server secrets, and run the project through Vercel's local runtime:
+To test the database locally, run `neon deploy` (pulls `DATABASE_URL` into `.env.local`), add the admin and session secrets from `.env.example`, and run the project through Vercel's local runtime:
 
 ```bash
 npx vercel dev
@@ -51,12 +51,12 @@ This serves both the Vite frontend and the `/api` function. Plain `npm run dev` 
 
 ---
 
-## Production Setup (MongoDB Atlas + Vercel)
+## Production Setup (Neon + Vercel)
 
-### 1. Create a MongoDB Atlas Database
-Create an Atlas cluster and database user, allow connections from Vercel, and copy the driver connection string. The API automatically creates indexes and seeds wedding defaults on its first successful connection. Uploaded media is stored in the `wedding_uploads` GridFS bucket.
+### 1. Neon Database
+The Neon project is declared in `neon.ts` (`neon deploy` provisions it and writes `DATABASE_URL` to `.env.local`). The API creates its tables and seeds wedding defaults on its first request. Uploaded media is stored in the `wedding_uploads` table.
 
-The included Vercel/GridFS media endpoint accepts files up to 4 MB so requests and responses stay inside the standard Vercel Function payload limit. Images are compressed to WebP in the browser. Optimize optional audio files before uploading, or connect dedicated object storage for larger media.
+The media endpoint accepts files up to 4 MB so requests and responses stay inside the standard Vercel Function payload limit. Images are compressed to WebP in the browser. Optimize optional audio files before uploading, or connect dedicated object storage for larger media.
 
 ### 2. Configure the Initial Administrator
 Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`. On first startup, the API creates the account with a salted scrypt password hash. After creation, changing the environment password does not silently reset the database account.
@@ -65,14 +65,13 @@ Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`. On first startup, the API creat
 Copy `.env.example` to `.env` for local full-stack development, or add these values in Vercel Project Settings:
 ```env
 VITE_MONGODB_API_URL=/api
-MONGODB_URI=mongodb+srv://...
-MONGODB_DB_NAME=khmer_wedding
+DATABASE_URL=postgresql://...@...-pooler.../neondb?sslmode=require
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=a-long-unique-password
 SESSION_SECRET=at-least-32-random-characters
 ```
 
-Only `VITE_MONGODB_API_URL` is browser-visible. Never prefix the database URI, admin password, or session secret with `VITE_`.
+Only `VITE_MONGODB_API_URL` is browser-visible. Never prefix the database URL, admin password, or session secret with `VITE_`.
 
 ### 4. Deploy to Vercel
 1. Push this repository to GitHub/GitLab/Bitbucket.

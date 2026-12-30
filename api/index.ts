@@ -5,15 +5,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from 'node:crypto'
-import {
-  GridFSBucket,
-  MongoClient,
-  ObjectId,
-  ServerApiVersion,
-  type Collection,
-  type Db,
-  type Document,
-} from 'mongodb'
+import { neon } from '@neondatabase/serverless'
 import {
   DEFAULT_GALLERY_MEDIA,
   DEFAULT_GIFT_SETTINGS,
@@ -28,14 +20,15 @@ const allowedEvents = new Set(['opened', 'video_completed', 'video_skipped', 'rs
 const allowedRsvp = new Set(['pending', 'attending', 'declined'])
 
 type JsonRecord = Record<string, unknown>
-type StoredDocument = Document & { _id: string | ObjectId }
-type WeddingDb = Omit<Db, 'collection'> & {
-  collection(name: string): Collection<StoredDocument>
+type Row = Record<string, any>
+type Sql = {
+  query(text: string, params?: unknown[]): Promise<Row[]>
+  transaction(build: (txn: { query(text: string, params?: unknown[]): unknown }) => unknown[]): Promise<unknown>
 }
 
 declare global {
-  var weddingMongoClient: Promise<MongoClient> | undefined
-  var weddingMongoSetup: Promise<void> | undefined
+  var weddingSql: Sql | undefined
+  var weddingSetup: Promise<void> | undefined
 }
 
 function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
@@ -55,96 +48,135 @@ function env(name: string): string {
   return value
 }
 
-async function database(): Promise<WeddingDb> {
-  if (!globalThis.weddingMongoClient) {
-    const client = new MongoClient(env('MONGODB_URI'), {
-      serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true },
-      maxPoolSize: 10,
-    })
-    globalThis.weddingMongoClient = client.connect()
-  }
-  const client = await globalThis.weddingMongoClient
-  const db = client.db(process.env.MONGODB_DB_NAME?.trim() || 'khmer_wedding') as WeddingDb
-  await ensureDatabase(db)
-  return db
+async function database(): Promise<Sql> {
+  globalThis.weddingSql ??= neon(env('DATABASE_URL')) as unknown as Sql
+  await ensureDatabase(globalThis.weddingSql)
+  return globalThis.weddingSql
 }
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-async function ensureDatabase(db: WeddingDb): Promise<void> {
-  if (!globalThis.weddingMongoSetup) {
-    globalThis.weddingMongoSetup = (async () => {
-      await Promise.all([
-        db.collection('invitations').createIndex({ tokenUpper: 1 }, { unique: true }),
-        db.collection('invitations').createIndex({ guestId: 1 }, { unique: true }),
-        db.collection('activity').createIndex({ createdAt: -1 }),
-        db.collection('admins').createIndex({ emailLower: 1 }, { unique: true }),
-      ])
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS wedding_singletons (key text PRIMARY KEY, data jsonb NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wedding_programs (id text PRIMARY KEY, sort_order int NOT NULL, data jsonb NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wedding_media (id text PRIMARY KEY, media_type text NOT NULL, sort_order int NOT NULL DEFAULT 0, created_at text, data jsonb NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wedding_guests (
+    id text PRIMARY KEY, name_km text NOT NULL DEFAULT '', name_en text NOT NULL DEFAULT '',
+    guest_type text NOT NULL DEFAULT 'individual', phone text NOT NULL DEFAULT '', notes text NOT NULL DEFAULT '',
+    expected_party_size int NOT NULL DEFAULT 1, created_at text NOT NULL, updated_at text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wedding_invitations (
+    id text PRIMARY KEY, guest_id text NOT NULL UNIQUE, token text NOT NULL, token_upper text NOT NULL UNIQUE,
+    is_active boolean NOT NULL DEFAULT true, opened_at text, open_count int NOT NULL DEFAULT 0,
+    rsvp_status text NOT NULL DEFAULT 'pending', rsvp_guests_count int, rsvp_note text, rsvp_at text, created_at text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wedding_activity (
+    id text PRIMARY KEY, invitation_id text, guest_name_km text, guest_name_en text,
+    event_type text NOT NULL, user_agent text, created_at text NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS wedding_activity_created_idx ON wedding_activity (created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS wedding_admins (
+    id text PRIMARY KEY, email text NOT NULL, email_lower text NOT NULL UNIQUE,
+    password_hash text NOT NULL, role text NOT NULL DEFAULT 'admin', created_at text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wedding_uploads (
+    id text PRIMARY KEY, folder text, kind text, content_type text NOT NULL, data bytea NOT NULL, created_at text NOT NULL)`,
+]
 
-      await Promise.all([
-        db.collection('settings').updateOne(
-          { _id: 'singleton' },
-          { $setOnInsert: { ...clone(DEFAULT_WEDDING_SETTINGS), _id: 'singleton' } },
-          { upsert: true }
-        ),
-        db.collection('venue').updateOne(
-          { _id: 'singleton' },
-          { $setOnInsert: { ...clone(DEFAULT_VENUE), _id: 'singleton' } },
-          { upsert: true }
-        ),
-        db.collection('gift').updateOne(
-          { _id: 'singleton' },
-          { $setOnInsert: { ...clone(DEFAULT_GIFT_SETTINGS), _id: 'singleton' } },
-          { upsert: true }
-        ),
-      ])
+async function ensureDatabase(sql: Sql): Promise<void> {
+  if (!globalThis.weddingSetup) {
+    globalThis.weddingSetup = (async () => {
+      for (const statement of SCHEMA) await sql.query(statement)
 
-      // Backfill settings documents created before the blessing message became editable.
-      await db.collection('settings').updateOne(
-        { _id: 'singleton', blessingMessageKm: { $exists: false } },
-        { $set: { blessingMessageKm: DEFAULT_WEDDING_SETTINGS.blessingMessageKm } }
+      const seeds: [string, unknown][] = [
+        ['settings', DEFAULT_WEDDING_SETTINGS],
+        ['venue', DEFAULT_VENUE],
+        ['gift', DEFAULT_GIFT_SETTINGS],
+      ]
+      for (const [key, value] of seeds) {
+        await sql.query(
+          `INSERT INTO wedding_singletons (key, data) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO NOTHING`,
+          [key, JSON.stringify(clone(value))]
+        )
+      }
+      // Backfill settings created before the blessing message became editable.
+      await sql.query(
+        `UPDATE wedding_singletons SET data = data || jsonb_build_object('blessingMessageKm', $1::text)
+         WHERE key = 'settings' AND NOT data ? 'blessingMessageKm'`,
+        [DEFAULT_WEDDING_SETTINGS.blessingMessageKm]
       )
 
-      if ((await db.collection('programs').estimatedDocumentCount()) === 0) {
-        await db.collection('programs').insertMany(
-          DEFAULT_PROGRAMS.map((item) => ({ ...clone(item), _id: item.id }))
+      const [{ count: programCount }] = await sql.query(`SELECT count(*)::int AS count FROM wedding_programs`)
+      if (programCount === 0) {
+        await sql.query(
+          `INSERT INTO wedding_programs (id, sort_order, data)
+           SELECT item->>'id', COALESCE((item->>'sortOrder')::int, 0), item FROM jsonb_array_elements($1::jsonb) AS item
+           ON CONFLICT (id) DO NOTHING`,
+          [JSON.stringify(clone(DEFAULT_PROGRAMS))]
         )
       }
-      if ((await db.collection('media').estimatedDocumentCount()) === 0) {
-        await db.collection('media').insertMany(
-          DEFAULT_GALLERY_MEDIA.map((item) => ({ ...clone(item), _id: item.id }))
+      const [{ count: mediaCount }] = await sql.query(`SELECT count(*)::int AS count FROM wedding_media`)
+      if (mediaCount === 0) {
+        await sql.query(
+          `INSERT INTO wedding_media (id, media_type, sort_order, data)
+           SELECT item->>'id', COALESCE(item->>'mediaType', 'gallery'), COALESCE((item->>'sortOrder')::int, 0), item
+           FROM jsonb_array_elements($1::jsonb) AS item ON CONFLICT (id) DO NOTHING`,
+          [JSON.stringify(clone(DEFAULT_GALLERY_MEDIA))]
         )
       }
+
       const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
       const adminPassword = process.env.ADMIN_PASSWORD
       if (adminEmail && adminPassword) {
         if (adminPassword.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.')
-        const existing = await db.collection('admins').findOne({ emailLower: adminEmail })
-        if (!existing) {
-          await db.collection('admins').insertOne({
-            _id: randomUUID(),
-            email: process.env.ADMIN_EMAIL!.trim(),
-            emailLower: adminEmail,
-            passwordHash: hashPassword(adminPassword),
-            role: 'admin',
-            createdAt: new Date().toISOString(),
-          })
+        const existing = await sql.query(`SELECT id FROM wedding_admins WHERE email_lower = $1`, [adminEmail])
+        if (!existing.length) {
+          await sql.query(
+            `INSERT INTO wedding_admins (id, email, email_lower, password_hash, role, created_at)
+             VALUES ($1, $2, $3, $4, 'admin', $5) ON CONFLICT (email_lower) DO NOTHING`,
+            [randomUUID(), process.env.ADMIN_EMAIL!.trim(), adminEmail, hashPassword(adminPassword), new Date().toISOString()]
+          )
         }
       }
     })().catch((error) => {
-      globalThis.weddingMongoSetup = undefined
+      globalThis.weddingSetup = undefined
       throw error
     })
   }
-  await globalThis.weddingMongoSetup
+  await globalThis.weddingSetup
 }
 
-function withoutMongoId<T extends Document>(document: T | null): JsonRecord {
-  if (!document) return {}
-  const { _id: _mongoId, tokenUpper: _tokenUpper, ...rest } = document
-  return rest
+async function singleton(sql: Sql, key: string): Promise<JsonRecord> {
+  const rows = await sql.query(`SELECT data FROM wedding_singletons WHERE key = $1`, [key])
+  return (rows[0]?.data as JsonRecord) ?? {}
+}
+
+function saveSingleton(sql: Sql, key: string, value: unknown) {
+  return sql.query(
+    `INSERT INTO wedding_singletons (key, data) VALUES ($1, $2::jsonb)
+     ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data`,
+    [key, JSON.stringify({ ...(value as JsonRecord), updatedAt: new Date().toISOString() })]
+  )
+}
+
+function guestJson(row: Row): JsonRecord {
+  return {
+    id: row.id, nameKm: row.name_km, nameEn: row.name_en, guestType: row.guest_type, phone: row.phone,
+    notes: row.notes, expectedPartySize: row.expected_party_size, createdAt: row.created_at, updatedAt: row.updated_at,
+  }
+}
+
+function invitationJson(row: Row): JsonRecord {
+  return {
+    id: row.id, guestId: row.guest_id, token: row.token, isActive: row.is_active, openedAt: row.opened_at,
+    openCount: row.open_count, rsvpStatus: row.rsvp_status, rsvpGuestsCount: row.rsvp_guests_count,
+    rsvpNote: row.rsvp_note, rsvpAt: row.rsvp_at, createdAt: row.created_at,
+  }
+}
+
+function activityJson(row: Row): JsonRecord {
+  return {
+    id: row.id, invitationId: row.invitation_id, guestNameKm: row.guest_name_km, guestNameEn: row.guest_name_en,
+    eventType: row.event_type, userAgent: row.user_agent, createdAt: row.created_at,
+  }
 }
 
 function hashPassword(password: string): string {
@@ -223,83 +255,105 @@ function token(length = 12): string {
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('')
 }
 
-async function publicPayload(db: WeddingDb, rawToken: string): Promise<JsonRecord> {
-  const [settings, programs, gallery, venue, gift] = await Promise.all([
-    db.collection('settings').findOne({ _id: 'singleton' }),
-    db.collection('programs').find().sort({ sortOrder: 1 }).toArray(),
-    db.collection('media').find({ mediaType: 'gallery' }).sort({ sortOrder: 1 }).toArray(),
-    db.collection('venue').findOne({ _id: 'singleton' }),
-    db.collection('gift').findOne({ _id: 'singleton' }),
+async function publicPayload(sql: Sql, rawToken: string): Promise<JsonRecord> {
+  const [settings, venue, gift, programs, gallery] = await Promise.all([
+    singleton(sql, 'settings'),
+    singleton(sql, 'venue'),
+    singleton(sql, 'gift'),
+    sql.query(`SELECT data FROM wedding_programs ORDER BY sort_order`),
+    sql.query(`SELECT data FROM wedding_media WHERE media_type = 'gallery' ORDER BY sort_order`),
   ])
   const common = {
-    settings: withoutMongoId(settings),
-    programs: programs.filter((item) => item.isVisible !== false).map(withoutMongoId),
-    gallery: gallery.map(withoutMongoId),
-    venue: withoutMongoId(venue),
-    gift: withoutMongoId(gift),
+    settings,
+    programs: programs.map((row) => row.data as JsonRecord).filter((item) => item.isVisible !== false),
+    gallery: gallery.map((row) => row.data),
+    venue,
+    gift,
   }
-  const invitation = await db.collection('invitations').findOne({ tokenUpper: rawToken.trim().toUpperCase() })
+  const rows = await sql.query(
+    `SELECT i.*, g.name_km, g.name_en, g.guest_type, g.expected_party_size
+     FROM wedding_invitations i JOIN wedding_guests g ON g.id = i.guest_id WHERE i.token_upper = $1`,
+    [rawToken.trim().toUpperCase()]
+  )
+  const invitation = rows[0]
   if (!invitation) return { status: 'not_found', ...common }
-  if (!invitation.isActive) return { status: 'disabled', ...common }
-  const guest = await db.collection('guests').findOne({ id: invitation.guestId })
-  if (!guest) return { status: 'not_found', ...common }
+  if (!invitation.is_active) return { status: 'disabled', ...common }
   return {
     status: 'valid',
     guest: {
-      nameKm: guest.nameKm,
-      nameEn: guest.nameEn,
-      guestType: guest.guestType,
-      expectedPartySize: guest.expectedPartySize,
+      nameKm: invitation.name_km,
+      nameEn: invitation.name_en,
+      guestType: invitation.guest_type,
+      expectedPartySize: invitation.expected_party_size,
     },
     invitation: {
       token: invitation.token,
-      openedAt: invitation.openedAt ?? null,
-      rsvpStatus: invitation.rsvpStatus,
-      rsvpGuestsCount: invitation.rsvpGuestsCount ?? null,
-      rsvpNote: invitation.rsvpNote ?? null,
+      openedAt: invitation.opened_at ?? null,
+      rsvpStatus: invitation.rsvp_status,
+      rsvpGuestsCount: invitation.rsvp_guests_count ?? null,
+      rsvpNote: invitation.rsvp_note ?? null,
     },
     ...common,
   }
 }
 
-async function adminSnapshot(db: WeddingDb): Promise<JsonRecord> {
-  const [settings, programs, gallery, venue, gift, guestDocs, invitations, activity] = await Promise.all([
-    db.collection('settings').findOne({ _id: 'singleton' }),
-    db.collection('programs').find().sort({ sortOrder: 1 }).toArray(),
-    db.collection('media').find({ mediaType: 'gallery' }).sort({ sortOrder: 1 }).toArray(),
-    db.collection('venue').findOne({ _id: 'singleton' }),
-    db.collection('gift').findOne({ _id: 'singleton' }),
-    db.collection('guests').find().sort({ createdAt: -1 }).toArray(),
-    db.collection('invitations').find().toArray(),
-    db.collection('activity').find().sort({ createdAt: -1 }).limit(50).toArray(),
+async function adminSnapshot(sql: Sql): Promise<JsonRecord> {
+  const [settings, venue, gift, programs, gallery, guestRows, invitations, activity] = await Promise.all([
+    singleton(sql, 'settings'),
+    singleton(sql, 'venue'),
+    singleton(sql, 'gift'),
+    sql.query(`SELECT data FROM wedding_programs ORDER BY sort_order`),
+    sql.query(`SELECT data FROM wedding_media WHERE media_type = 'gallery' ORDER BY sort_order`),
+    sql.query(`SELECT * FROM wedding_guests ORDER BY created_at DESC`),
+    sql.query(`SELECT * FROM wedding_invitations`),
+    sql.query(`SELECT * FROM wedding_activity ORDER BY created_at DESC LIMIT 50`),
   ])
-  const invitationByGuest = new Map(invitations.map((item) => [item.guestId, withoutMongoId(item)]))
+  const invitationByGuest = new Map(invitations.map((item) => [item.guest_id, invitationJson(item)]))
   return {
-    settings: withoutMongoId(settings),
-    programs: programs.map(withoutMongoId),
-    gallery: gallery.map(withoutMongoId),
-    venue: withoutMongoId(venue),
-    gift: withoutMongoId(gift),
-    guests: guestDocs.map((guest) => ({ ...withoutMongoId(guest), invitation: invitationByGuest.get(guest.id) ?? null })),
-    activity: activity.map(withoutMongoId),
+    settings,
+    programs: programs.map((row) => row.data),
+    gallery: gallery.map((row) => row.data),
+    venue,
+    gift,
+    guests: guestRows.map((guest) => ({ ...guestJson(guest), invitation: invitationByGuest.get(guest.id) ?? null })),
+    activity: activity.map(activityJson),
   }
 }
 
-async function serveMedia(db: WeddingDb, id: string): Promise<Response> {
-  if (!ObjectId.isValid(id)) return json({ error: 'Media not found.' }, 404)
-  const objectId = new ObjectId(id)
-  const files = db.collection('wedding_uploads.files')
-  const file = await files.findOne({ _id: objectId })
-  if (!file) return json({ error: 'Media not found.' }, 404)
-  const chunks: Buffer[] = []
-  const stream = new GridFSBucket(db as Db, { bucketName: 'wedding_uploads' }).openDownloadStream(objectId)
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk))
-  return new Response(Buffer.concat(chunks), {
+async function serveMedia(sql: Sql, id: string): Promise<Response> {
+  const rows = await sql.query(
+    `SELECT content_type, encode(data, 'base64') AS data FROM wedding_uploads WHERE id = $1`,
+    [id]
+  )
+  if (!rows[0]) return json({ error: 'Media not found.' }, 404)
+  return new Response(Buffer.from(rows[0].data, 'base64'), {
     headers: {
-      'Content-Type': String(file.metadata?.contentType || 'application/octet-stream'),
+      'Content-Type': String(rows[0].content_type || 'application/octet-stream'),
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
   })
+}
+
+async function recordActivity(
+  sql: Sql,
+  invitation: Row,
+  eventType: string,
+  userAgent: string | null,
+  now: string
+): Promise<void> {
+  await sql.query(
+    `INSERT INTO wedding_activity (id, invitation_id, guest_name_km, guest_name_en, event_type, user_agent, created_at)
+     VALUES ($1, $2, (SELECT name_km FROM wedding_guests WHERE id = $3), (SELECT name_en FROM wedding_guests WHERE id = $3), $4, $5, $6)`,
+    [randomUUID(), invitation.id, invitation.guest_id, eventType, userAgent, now]
+  )
+}
+
+async function activeInvitation(sql: Sql, rawToken: unknown): Promise<Row | undefined> {
+  const rows = await sql.query(
+    `SELECT * FROM wedding_invitations WHERE token_upper = $1 AND is_active`,
+    [String(rawToken || '').trim().toUpperCase()]
+  )
+  return rows[0]
 }
 
 async function handle(request: Request): Promise<Response> {
@@ -315,71 +369,44 @@ async function handle(request: Request): Promise<Response> {
     const input = await body(request)
     const eventType = String(input.eventType || '')
     if (!allowedEvents.has(eventType)) return json({ error: 'Invalid invitation event.' }, 400)
-    const invitation = await db.collection('invitations').findOne({
-      tokenUpper: String(input.token || '').trim().toUpperCase(),
-      isActive: true,
-    })
+    const invitation = await activeInvitation(db, input.token)
     if (!invitation) return noContent()
     const now = new Date().toISOString()
     if (eventType === 'opened') {
-      await db.collection('invitations').updateOne(
-        { id: invitation.id },
-        { $inc: { openCount: 1 }, $set: { openedAt: invitation.openedAt || now } }
+      await db.query(
+        `UPDATE wedding_invitations SET open_count = open_count + 1, opened_at = COALESCE(opened_at, $2) WHERE id = $1`,
+        [invitation.id, now]
       )
     }
-    const guest = await db.collection('guests').findOne({ id: invitation.guestId })
-    const activityId = randomUUID()
-    await db.collection('activity').insertOne({
-      _id: activityId,
-      id: activityId,
-      invitationId: invitation.id,
-      guestNameKm: guest?.nameKm,
-      guestNameEn: guest?.nameEn,
-      eventType,
-      userAgent: request.headers.get('user-agent')?.slice(0, 300) || null,
-      createdAt: now,
-    })
+    await recordActivity(db, invitation, eventType, request.headers.get('user-agent')?.slice(0, 300) || null, now)
     return noContent()
   }
   if (operation === 'rsvp' && request.method === 'POST') {
     const input = await body(request)
     const status = String(input.status || '')
     if (!allowedRsvp.has(status)) return json({ error: 'Invalid RSVP status.' }, 400)
-    const invitation = await db.collection('invitations').findOne({
-      tokenUpper: String(input.token || '').trim().toUpperCase(),
-      isActive: true,
-    })
+    const invitation = await activeInvitation(db, input.token)
     if (!invitation) return json({ error: 'Invalid or inactive invitation token.' }, 404)
     const now = new Date().toISOString()
-    await db.collection('invitations').updateOne(
-      { id: invitation.id },
-      { $set: {
-        rsvpStatus: status,
-        rsvpGuestsCount: Math.max(0, Math.min(Number(input.guestsCount) || 1, 20)),
-        rsvpNote: String(input.note || '').slice(0, 250),
-        rsvpAt: now,
-      } }
+    await db.query(
+      `UPDATE wedding_invitations SET rsvp_status = $2, rsvp_guests_count = $3, rsvp_note = $4, rsvp_at = $5 WHERE id = $1`,
+      [
+        invitation.id,
+        status,
+        Math.max(0, Math.min(Number(input.guestsCount) || 1, 20)),
+        String(input.note || '').slice(0, 250),
+        now,
+      ]
     )
-    const guest = await db.collection('guests').findOne({ id: invitation.guestId })
-    const activityId = randomUUID()
-    await db.collection('activity').insertOne({
-      _id: activityId,
-      id: activityId,
-      invitationId: invitation.id,
-      guestNameKm: guest?.nameKm,
-      guestNameEn: guest?.nameEn,
-      eventType: 'rsvp_updated',
-      userAgent: null,
-      createdAt: now,
-    })
+    await recordActivity(db, invitation, 'rsvp_updated', null, now)
     return noContent()
   }
   if (operation === 'admin-login' && request.method === 'POST') {
     const input = await body(request)
     const email = String(input.email || '').trim()
     const password = String(input.password || '').slice(0, 256)
-    const admin = await db.collection('admins').findOne({ emailLower: email.toLowerCase() })
-    if (!admin || !passwordMatches(password, String(admin.passwordHash || ''))) {
+    const admin = (await db.query(`SELECT * FROM wedding_admins WHERE email_lower = $1`, [email.toLowerCase()]))[0]
+    if (!admin || !passwordMatches(password, String(admin.password_hash || ''))) {
       return json({ error: 'Invalid email or password.' }, 401)
     }
     const secure = process.env.VERCEL ? '; Secure' : ''
@@ -410,37 +437,33 @@ async function handle(request: Request): Promise<Response> {
       phone: String(input.phone || '').trim(),
       notes: String(input.notes || '').trim(),
       expectedPartySize: Math.max(1, Number(input.expectedPartySize) || 1),
-      updatedAt: now,
     }
     if (!guest.nameKm && !guest.nameEn) return json({ error: 'Guest name is required.' }, 400)
+    const values = [guest.nameKm, guest.nameEn, guest.guestType, guest.phone, guest.notes, guest.expectedPartySize, now]
     if (input.id) {
-      await db.collection('guests').updateOne({ id: String(input.id) }, { $set: guest })
+      await db.query(
+        `UPDATE wedding_guests SET name_km = $2, name_en = $3, guest_type = $4, phone = $5, notes = $6,
+         expected_party_size = $7, updated_at = $8 WHERE id = $1`,
+        [String(input.id), ...values]
+      )
       if (typeof input.isActive === 'boolean') {
-        await db.collection('invitations').updateOne(
-          { guestId: String(input.id) },
-          { $set: { isActive: input.isActive } }
-        )
+        await db.query(`UPDATE wedding_invitations SET is_active = $2 WHERE guest_id = $1`, [String(input.id), input.isActive])
       }
     } else {
       const guestId = randomUUID()
-      const invitationId = randomUUID()
       const invitationToken = token()
-      await db.collection('guests').insertOne({ _id: guestId, id: guestId, ...guest, createdAt: now })
-      await db.collection('invitations').insertOne({
-        _id: invitationId,
-        id: invitationId,
-        guestId,
-        token: invitationToken,
-        tokenUpper: invitationToken,
-        isActive: input.isActive !== false,
-        openedAt: null,
-        openCount: 0,
-        rsvpStatus: 'pending',
-        rsvpGuestsCount: null,
-        rsvpNote: null,
-        rsvpAt: null,
-        createdAt: now,
-      })
+      await db.transaction((txn) => [
+        txn.query(
+          `INSERT INTO wedding_guests (id, name_km, name_en, guest_type, phone, notes, expected_party_size, updated_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)`,
+          [guestId, ...values]
+        ),
+        txn.query(
+          `INSERT INTO wedding_invitations (id, guest_id, token, token_upper, is_active, created_at)
+           VALUES ($1, $2, $3, $3, $4, $5)`,
+          [randomUUID(), guestId, invitationToken, input.isActive !== false, now]
+        ),
+      ])
     }
     return noContent()
   }
@@ -450,93 +473,96 @@ async function handle(request: Request): Promise<Response> {
     const rows = Array.isArray(input.rows) ? (input.rows as JsonRecord[]) : []
     if (!rows.length) return json({ count: 0 })
     const now = new Date().toISOString()
-    const guests: StoredDocument[] = []
-    const invitations: StoredDocument[] = []
-    for (const row of rows.slice(0, 1000)) {
-      const guestId = randomUUID()
-      const invitationId = randomUUID()
-      const invitationToken = token()
-      guests.push({
-        _id: guestId, id: guestId, nameKm: String(row.nameKm || ''), nameEn: String(row.nameEn || ''),
-        guestType: String(row.guestType || 'individual'), phone: String(row.phone || ''),
-        notes: String(row.notes || ''), expectedPartySize: Math.max(1, Number(row.expectedPartySize) || 1),
-        createdAt: now, updatedAt: now,
-      })
-      invitations.push({
-        _id: invitationId, id: invitationId, guestId, token: invitationToken, tokenUpper: invitationToken,
-        isActive: true, openedAt: null, openCount: 0, rsvpStatus: 'pending', rsvpGuestsCount: null,
-        rsvpNote: null, rsvpAt: null, createdAt: now,
-      })
-    }
-    await db.collection('guests').insertMany(guests)
-    await db.collection('invitations').insertMany(invitations)
-    return json({ count: guests.length })
+    const prepared = rows.slice(0, 1000).map((row) => ({
+      guestId: randomUUID(),
+      invitationId: randomUUID(),
+      token: token(),
+      nameKm: String(row.nameKm || ''),
+      nameEn: String(row.nameEn || ''),
+      guestType: String(row.guestType || 'individual'),
+      phone: String(row.phone || ''),
+      notes: String(row.notes || ''),
+      expectedPartySize: Math.max(1, Number(row.expectedPartySize) || 1),
+    }))
+    const payload = JSON.stringify(prepared)
+    await db.transaction((txn) => [
+      txn.query(
+        `INSERT INTO wedding_guests (id, name_km, name_en, guest_type, phone, notes, expected_party_size, created_at, updated_at)
+         SELECT r."guestId", r."nameKm", r."nameEn", r."guestType", r.phone, r.notes, r."expectedPartySize", $2, $2
+         FROM jsonb_to_recordset($1::jsonb) AS r("guestId" text, "nameKm" text, "nameEn" text, "guestType" text,
+           phone text, notes text, "expectedPartySize" int)`,
+        [payload, now]
+      ),
+      txn.query(
+        `INSERT INTO wedding_invitations (id, guest_id, token, token_upper, created_at)
+         SELECT r."invitationId", r."guestId", r.token, r.token, $2
+         FROM jsonb_to_recordset($1::jsonb) AS r("invitationId" text, "guestId" text, token text)`,
+        [payload, now]
+      ),
+    ])
+    return json({ count: prepared.length })
   }
 
   if (operation === 'admin-invitation-status' && request.method === 'POST') {
     const input = await body(request)
-    await db.collection('invitations').updateOne(
-      { id: String(input.invitationId || '') },
-      { $set: { isActive: Boolean(input.isActive) } }
-    )
+    await db.query(`UPDATE wedding_invitations SET is_active = $2 WHERE id = $1`, [
+      String(input.invitationId || ''),
+      Boolean(input.isActive),
+    ])
     return noContent()
   }
   if (operation === 'admin-invitation-regenerate' && request.method === 'POST') {
     const input = await body(request)
     const nextToken = token()
-    await db.collection('invitations').updateOne(
-      { id: String(input.invitationId || '') },
-      { $set: { token: nextToken, tokenUpper: nextToken } }
-    )
+    await db.query(`UPDATE wedding_invitations SET token = $2, token_upper = $2 WHERE id = $1`, [
+      String(input.invitationId || ''),
+      nextToken,
+    ])
     return json({ token: nextToken })
   }
   if (operation === 'admin-guest-delete' && request.method === 'POST') {
     const input = await body(request)
     const guestId = String(input.guestId || '')
-    const invitation = await db.collection('invitations').findOne({ guestId })
-    if (invitation) await db.collection('activity').deleteMany({ invitationId: invitation.id })
-    await db.collection('invitations').deleteMany({ guestId })
-    await db.collection('guests').deleteOne({ id: guestId })
+    await db.transaction((txn) => [
+      txn.query(
+        `DELETE FROM wedding_activity WHERE invitation_id IN (SELECT id FROM wedding_invitations WHERE guest_id = $1)`,
+        [guestId]
+      ),
+      txn.query(`DELETE FROM wedding_invitations WHERE guest_id = $1`, [guestId]),
+      txn.query(`DELETE FROM wedding_guests WHERE id = $1`, [guestId]),
+    ])
     return noContent()
   }
 
   if (operation === 'admin-settings' && request.method === 'POST') {
     const input = await body(request)
-    await db.collection('settings').replaceOne(
-      { _id: 'singleton' },
-      { ...(input.settings as JsonRecord), _id: 'singleton', updatedAt: new Date().toISOString() },
-      { upsert: true }
-    )
+    await saveSingleton(db, 'settings', input.settings)
     return noContent()
   }
   if (operation === 'admin-venue' && request.method === 'POST') {
     const input = await body(request)
-    await db.collection('venue').replaceOne(
-      { _id: 'singleton' },
-      { ...(input.venue as JsonRecord), _id: 'singleton', updatedAt: new Date().toISOString() },
-      { upsert: true }
-    )
+    await saveSingleton(db, 'venue', input.venue)
     return noContent()
   }
   if (operation === 'admin-gift' && request.method === 'POST') {
     const input = await body(request)
-    await db.collection('gift').replaceOne(
-      { _id: 'singleton' },
-      { ...(input.gift as JsonRecord), _id: 'singleton', updatedAt: new Date().toISOString() },
-      { upsert: true }
-    )
+    await saveSingleton(db, 'gift', input.gift)
     return noContent()
   }
   if (operation === 'admin-programs' && request.method === 'POST') {
     const input = await body(request)
-    const programs = Array.isArray(input.programs) ? (input.programs as JsonRecord[]) : []
-    await db.collection('programs').deleteMany({})
-    if (programs.length) {
-      await db.collection('programs').insertMany(programs.map((item, index) => {
-        const id = String(item.id || randomUUID())
-        return { ...item, _id: id, id, sortOrder: index + 1 }
-      }))
-    }
+    const programs = (Array.isArray(input.programs) ? (input.programs as JsonRecord[]) : []).map((item, index) => {
+      const id = String(item.id || randomUUID())
+      return { ...item, id, sortOrder: index + 1 }
+    })
+    await db.transaction((txn) => [
+      txn.query(`DELETE FROM wedding_programs`),
+      txn.query(
+        `INSERT INTO wedding_programs (id, sort_order, data)
+         SELECT item->>'id', (item->>'sortOrder')::int, item FROM jsonb_array_elements($1::jsonb) AS item`,
+        [JSON.stringify(programs)]
+      ),
+    ])
     return noContent()
   }
 
@@ -546,55 +572,59 @@ async function handle(request: Request): Promise<Response> {
     if (!(file instanceof File)) return json({ error: 'A media file is required.' }, 400)
     if (file.size > 4 * 1024 * 1024) return json({ error: 'Media must be 4 MB or smaller.' }, 413)
     const folder = String(form.get('folder') || 'uploads').replace(/[^a-zA-Z0-9_-]/g, '')
-    const bucket = new GridFSBucket(db as Db, { bucketName: 'wedding_uploads' })
-    const stream = bucket.openUploadStream(`${folder}/${Date.now()}-${file.name}`, {
-      metadata: {
+    const id = randomUUID()
+    await db.query(
+      `INSERT INTO wedding_uploads (id, folder, kind, content_type, data, created_at)
+       VALUES ($1, $2, $3, $4, decode($5, 'base64'), $6)`,
+      [
+        id,
         folder,
-        kind: String(form.get('kind') || ''),
-        contentType: file.type || 'application/octet-stream',
-      },
-    })
-    const uploaded = new Promise<ObjectId>((resolve, reject) => {
-      stream.on('error', reject)
-      stream.on('finish', () => resolve(stream.id))
-    })
-    stream.end(Buffer.from(await file.arrayBuffer()))
-    const id = await uploaded
-    return json({ url: `/api?op=media&id=${id.toHexString()}`, storagePath: `gridfs:${id.toHexString()}` })
+        String(form.get('kind') || ''),
+        file.type || 'application/octet-stream',
+        Buffer.from(await file.arrayBuffer()).toString('base64'),
+        new Date().toISOString(),
+      ]
+    )
+    return json({ url: `/api?op=media&id=${id}`, storagePath: `db:${id}` })
   }
 
   if (operation === 'admin-gallery-add' && request.method === 'POST') {
     const input = await body(request)
     const id = randomUUID()
-    const created = {
+    const created: JsonRecord = {
       ...(input.item as JsonRecord),
-      _id: id,
       id,
       mediaType: 'gallery',
       createdAt: new Date().toISOString(),
     }
-    await db.collection('media').insertOne(created)
-    return json(withoutMongoId(created))
+    await db.query(
+      `INSERT INTO wedding_media (id, media_type, sort_order, created_at, data)
+       VALUES ($1, 'gallery', $2, $3, $4::jsonb)`,
+      [id, Number(created.sortOrder) || 0, created.createdAt, JSON.stringify(created)]
+    )
+    return json(created)
   }
   if (operation === 'admin-gallery-order' && request.method === 'POST') {
     const input = await body(request)
     const items = Array.isArray(input.items) ? (input.items as JsonRecord[]) : []
-    await Promise.all(items.map((item, index) => db.collection('media').updateOne(
-      { id: String(item.id || '') },
-      { $set: { sortOrder: index + 1, title: String(item.title || ''), caption: String(item.caption || '') } }
-    )))
+    await db.transaction((txn) =>
+      items.map((item, index) =>
+        txn.query(
+          `UPDATE wedding_media SET sort_order = $2,
+             data = data || jsonb_build_object('sortOrder', $2::int, 'title', $3::text, 'caption', $4::text)
+           WHERE id = $1`,
+          [String(item.id || ''), index + 1, String(item.title || ''), String(item.caption || '')]
+        )
+      )
+    )
     return noContent()
   }
   if (operation === 'admin-gallery-delete' && request.method === 'POST') {
     const input = await body(request)
-    await db.collection('media').deleteOne({ id: String(input.id || '') })
+    await db.query(`DELETE FROM wedding_media WHERE id = $1`, [String(input.id || '')])
     const storagePath = String(input.storagePath || '')
-    if (storagePath.startsWith('gridfs:') && ObjectId.isValid(storagePath.slice(7))) {
-      try {
-        await new GridFSBucket(db as Db, { bucketName: 'wedding_uploads' }).delete(new ObjectId(storagePath.slice(7)))
-      } catch {
-        // The metadata is already deleted; a missing GridFS file is harmless.
-      }
+    if (storagePath.startsWith('db:')) {
+      await db.query(`DELETE FROM wedding_uploads WHERE id = $1`, [storagePath.slice(3)])
     }
     return noContent()
   }

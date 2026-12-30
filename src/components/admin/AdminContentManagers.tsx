@@ -916,7 +916,7 @@ export const WebsiteSettingsEditor: React.FC<{
 
       <div className="rounded-xl border border-royal-gold/35 bg-royal-ivory p-4 text-xs text-royal-ink space-y-2">
         <p className="font-semibold text-royal-ink">
-          Backend Mode: {isMongoConfigured ? 'Connected to MongoDB Atlas' : 'Local Demo Storage Mode'}
+          Backend Mode: {isMongoConfigured ? 'Connected to Neon Postgres' : 'Local Demo Storage Mode'}
         </p>
         {!isMongoConfigured && (
           <>
