@@ -1,6 +1,8 @@
-import * as XLSX from 'xlsx'
 import { getInviteUrl } from './utils'
 import type { GuestType, GuestWithInvitation } from '../types/wedding'
+
+/** The ~500 KB spreadsheet library is only fetched when a guest list is imported or exported. */
+const loadXlsx = () => import('xlsx')
 
 export interface ImportedGuestRow {
   nameKm: string
@@ -18,7 +20,7 @@ function normalizeGuestType(raw: unknown): GuestType {
 }
 
 export async function parseGuestSpreadsheet(file: File): Promise<ImportedGuestRow[]> {
-  const buffer = await file.arrayBuffer()
+  const [XLSX, buffer] = await Promise.all([loadXlsx(), file.arrayBuffer()])
   const workbook = XLSX.read(buffer, { type: 'array' })
   const firstSheetName = workbook.SheetNames[0]
   if (!firstSheetName) return []
@@ -52,10 +54,11 @@ export async function parseGuestSpreadsheet(file: File): Promise<ImportedGuestRo
     .filter((r) => Boolean(r.nameKm))
 }
 
-export function exportGuestsToSpreadsheet(
+export async function exportGuestsToSpreadsheet(
   guests: GuestWithInvitation[],
   format: 'xlsx' | 'csv' = 'xlsx'
-): void {
+): Promise<void> {
+  const XLSX = await loadXlsx()
   const rows = guests.map((g) => ({
     'Khmer Name': g.nameKm,
     'English Name': g.nameEn,

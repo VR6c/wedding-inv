@@ -11,3 +11,5 @@
 /qa-admin-dashboard.png
 /qa-mobile-cover.png
 .neon
+.vercel
+.env*

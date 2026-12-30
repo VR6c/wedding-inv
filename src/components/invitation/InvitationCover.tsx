@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
-import coverCalligraphy from '../../assets/gold-khmer-calligraphy-with-lotus-flourish.png'
+import coverCalligraphy from '../../assets/gold-khmer-calligraphy-with-lotus-flourish.webp'
 import { GoldenParticles } from '../cultural/GoldenParticles'
 import { KbachDivider } from '../cultural/KbachOrnament'
 import { getGuestTypeLabel } from '../../lib/utils'

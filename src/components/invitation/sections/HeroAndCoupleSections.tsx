@@ -1,7 +1,7 @@
 import React, { useId } from 'react'
 import { Heart } from 'lucide-react'
-import weddingCalligraphy from '../../../assets/gold-khmer-calligraphy-with-lotus-flourish.png'
-import ornatePortraitFrame from '../../../assets/isolated-ornate-gold-frame.png'
+import weddingCalligraphy from '../../../assets/gold-khmer-calligraphy-with-lotus-flourish.webp'
+import ornatePortraitFrame from '../../../assets/isolated-ornate-gold-frame.webp'
 import { SunsetSectionHeading } from './SunsetSectionHeading'
 import type { WeddingSettings } from '../../../types/wedding'
 

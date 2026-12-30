@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react'
 import { MediaUploadField } from './MediaUploadField'
+import { CheckboxField, EditorHeader, Field, SaveButton, SaveStatus } from './formFields'
+import { useSaveAction } from '../../hooks/useSaveAction'
 import {
   addGalleryPhoto,
   deleteGalleryPhoto,
@@ -12,7 +14,7 @@ import {
   uploadWeddingMediaFile,
 } from '../../lib/weddingApi'
 import { resetDemoState } from '../../lib/demoStore'
-import { isMongoConfigured } from '../../lib/backend'
+import { isApiConfigured } from '../../lib/backend'
 import type {
   GiftSettings,
   WeddingMediaItem,
@@ -20,6 +22,27 @@ import type {
   WeddingSettings,
   WeddingVenue,
 } from '../../types/wedding'
+
+const PANEL = 'rounded-xl royal-gold-panel p-5'
+const OUTLINE_BUTTON =
+  'inline-flex items-center gap-1.5 rounded-lg border border-royal-gold/50 px-3 py-2 text-xs font-medium text-royal-ink transition hover:bg-royal-ivory'
+const ITEM_CARD = 'rounded-xl border border-royal-gold/35 bg-royal-ivory/60 p-3'
+const ITEM_INPUT =
+  'rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink'
+
+type OnRefresh = () => Promise<void>
+
+/** Returns a copy of `items` with the entry at `index` shallow-merged with `patch`. */
+function patchAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
+  return items.map((item, i) => (i === index ? { ...item, ...patch } : item))
+}
+
+/** Form state bound to a settings object, with a typed per-key setter. */
+function useFormState<T extends object>(initial: T) {
+  const [form, setForm] = useState<T>(initial)
+  const set = <K extends keyof T>(key: K) => (value: T[K]) => setForm((prev) => ({ ...prev, [key]: value }))
+  return { form, set }
+}
 
 // ---------------------------------------------------------------------------
 // 1. Wedding Information Manager
@@ -43,185 +66,87 @@ const PARENT_NAME_FIELDS = [
 
 export const WeddingInfoEditor: React.FC<{
   settings: WeddingSettings
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ settings, onRefresh }) => {
-  const [form, setForm] = useState<WeddingSettings>(settings)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { form, set } = useFormState(settings)
+  const { saving, saved, error, run } = useSaveAction()
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
-    setSaved(false)
-    try {
+    return run(async () => {
       await saveWeddingSettings(form)
       await onRefresh()
-      setSaved(true)
-    } finally {
-      setSaving(false)
-    }
+    })
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-6 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-royal-ink">Wedding Information &amp; Couple Portraits</h2>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium transition"
-        >
-          <Save className="w-4 h-4 text-royal-ink" />
-          <span>{saving ? 'Saving...' : 'Save Changes'}</span>
-        </button>
-      </div>
+    <form onSubmit={handleSave} className={`space-y-6 ${PANEL}`}>
+      <EditorHeader title="Wedding Information &amp; Couple Portraits">
+        <SaveButton saving={saving} label="Save Changes" />
+      </EditorHeader>
 
-      {saved && (
-        <p className="rounded-lg bg-royal-ivory border border-royal-gold/55 px-3 py-2 text-xs text-royal-ink">
-          Wedding information updated successfully.
-        </p>
-      )}
+      <SaveStatus saved={saved} error={error} successMessage="Wedding information updated successfully." />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Groom Name (Khmer)</label>
-          <input
-            type="text"
-            value={form.groomNameKm}
-            onChange={(e) => setForm({ ...form, groomNameKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Groom Name (English)</label>
-          <input
-            type="text"
-            value={form.groomNameEn}
-            onChange={(e) => setForm({ ...form, groomNameEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Bride Name (Khmer)</label>
-          <input
-            type="text"
-            value={form.brideNameKm}
-            onChange={(e) => setForm({ ...form, brideNameKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Bride Name (English)</label>
-          <input
-            type="text"
-            value={form.brideNameEn}
-            onChange={(e) => setForm({ ...form, brideNameEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Field khmer label="Groom Name (Khmer)" value={form.groomNameKm} onChange={set('groomNameKm')} />
+        <Field label="Groom Name (English)" value={form.groomNameEn} onChange={set('groomNameEn')} />
+        <Field khmer label="Bride Name (Khmer)" value={form.brideNameKm} onChange={set('brideNameKm')} />
+        <Field label="Bride Name (English)" value={form.brideNameEn} onChange={set('brideNameEn')} />
         {PARENT_NAME_FIELDS.map(({ legend, fields }) => (
           <fieldset key={legend} className="min-w-0 space-y-3 rounded-lg border border-royal-gold/45 p-3">
             <legend className="px-1 text-xs font-semibold text-royal-ink">{legend}</legend>
             {fields.map(({ name, label }) => (
-              <label key={name} className="block text-xs font-medium text-royal-ink">
-                {label}
-                <input
-                  type="text"
-                  name={name}
-                  value={form[name] ?? ''}
-                  onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-                  className="khmer-body mt-1 w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-                />
-              </label>
+              <Field key={name} khmer label={label} value={form[name] ?? ''} onChange={set(name)} />
             ))}
           </fieldset>
         ))}
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Wedding Date (Khmer Display)</label>
-          <input
-            type="text"
-            value={form.weddingDateDisplayKm}
-            onChange={(e) => setForm({ ...form, weddingDateDisplayKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Wedding Date (English Display)</label>
-          <input
-            type="text"
-            value={form.weddingDateDisplayEn}
-            onChange={(e) => setForm({ ...form, weddingDateDisplayEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-royal-ink mb-1">
-            Event Countdown Target (ISO DateTime with +07:00 Cambodia Time)
-          </label>
-          <input
-            type="text"
-            value={form.eventDatetime}
-            onChange={(e) => setForm({ ...form, eventDatetime: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm font-mono text-royal-ink"
-          />
-        </div>
+        <Field
+          khmer
+          label="Wedding Date (Khmer Display)"
+          value={form.weddingDateDisplayKm}
+          onChange={set('weddingDateDisplayKm')}
+        />
+        <Field
+          label="Wedding Date (English Display)"
+          value={form.weddingDateDisplayEn}
+          onChange={set('weddingDateDisplayEn')}
+        />
+        <Field
+          mono
+          className="md:col-span-2"
+          label="Event Countdown Target (ISO DateTime with +07:00 Cambodia Time)"
+          value={form.eventDatetime}
+          onChange={set('eventDatetime')}
+        />
       </div>
 
       <div className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Invitation Message (Khmer)</label>
-          <textarea
-            rows={3}
-            value={form.invitationMessageKm}
-            onChange={(e) => setForm({ ...form, invitationMessageKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Invitation Message (English)</label>
-          <textarea
-            rows={2}
-            value={form.invitationMessageEn}
-            onChange={(e) => setForm({ ...form, invitationMessageEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Thank-You Message (Khmer)</label>
-          <textarea
-            rows={3}
-            value={form.thankYouMessageKm}
-            onChange={(e) => setForm({ ...form, thankYouMessageKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="khmer-body block text-xs font-medium text-royal-ink mb-1">
-            សារជូនពរ (Blessing Message – Khmer)
-          </label>
-          <textarea
-            rows={3}
-            value={form.blessingMessageKm}
-            onChange={(e) => setForm({ ...form, blessingMessageKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
+        <Field khmer rows={3} label="Invitation Message (Khmer)" value={form.invitationMessageKm} onChange={set('invitationMessageKm')} />
+        <Field rows={2} label="Invitation Message (English)" value={form.invitationMessageEn} onChange={set('invitationMessageEn')} />
+        <Field khmer rows={3} label="Thank-You Message (Khmer)" value={form.thankYouMessageKm} onChange={set('thankYouMessageKm')} />
+        <Field
+          khmer
+          rows={3}
+          label="សារជូនពរ (Blessing Message – Khmer)"
+          value={form.blessingMessageKm}
+          onChange={set('blessingMessageKm')}
+        />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <MediaUploadField
           label="Groom Portrait Photo"
           kind="image"
           folder="profiles"
           value={form.groomPhotoUrl}
-          onChange={(url) => setForm({ ...form, groomPhotoUrl: url })}
+          onChange={set('groomPhotoUrl')}
         />
         <MediaUploadField
           label="Bride Portrait Photo"
           kind="image"
           folder="profiles"
           value={form.bridePhotoUrl}
-          onChange={(url) => setForm({ ...form, bridePhotoUrl: url })}
+          onChange={set('bridePhotoUrl')}
         />
       </div>
     </form>
@@ -233,7 +158,7 @@ export const WeddingInfoEditor: React.FC<{
 // ---------------------------------------------------------------------------
 export const GalleryManager: React.FC<{
   gallery: WeddingMediaItem[]
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ gallery, onRefresh }) => {
   const [items, setItems] = useState<WeddingMediaItem[]>(gallery)
   const [uploading, setUploading] = useState(false)
@@ -271,23 +196,28 @@ export const GalleryManager: React.FC<{
     }
   }
 
+  const persistOrder = async (next: WeddingMediaItem[]) => {
+    await saveGalleryOrder(next)
+    await onRefresh()
+  }
+
   const moveItem = async (idx: number, dir: -1 | 1) => {
     const target = idx + dir
     if (target < 0 || target >= items.length) return
     const next = [...items]
     ;[next[idx], next[target]] = [next[target], next[idx]]
     setItems(next)
-    await saveGalleryOrder(next)
-    await onRefresh()
+    await persistOrder(next)
   }
 
-  const handleCaptionSave = async () => {
-    await saveGalleryOrder(items)
+  const handleDelete = async (item: WeddingMediaItem) => {
+    await deleteGalleryPhoto(item)
+    setItems((prev) => prev.filter((x) => x.id !== item.id))
     await onRefresh()
   }
 
   return (
-    <div className="space-y-5 rounded-xl royal-gold-panel p-5">
+    <div className={`space-y-5 ${PANEL}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-royal-ink">Wedding Photo Gallery</h2>
@@ -309,42 +239,40 @@ export const GalleryManager: React.FC<{
             type="button"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium transition"
+            className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium transition disabled:opacity-60"
           >
-            {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             <span>{uploading ? 'Compressing & Uploading...' : 'Upload Photos'}</span>
           </button>
-          <button
-            type="button"
-            onClick={handleCaptionSave}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-royal-gold/50 px-3.5 py-2 text-xs font-medium text-royal-ink hover:bg-royal-ivory transition"
-          >
-            <Save className="w-3.5 h-3.5" />
+          <button type="button" onClick={() => persistOrder(items)} className={OUTLINE_BUTTON}>
+            <Save className="h-3.5 w-3.5" />
             <span>Save Order &amp; Captions</span>
           </button>
         </div>
       </div>
 
-      {error && <p className="text-xs text-royal-ink">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-royal-ink">
+          {error}
+        </p>
+      )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item, idx) => (
-          <div key={item.id} className="rounded-xl border border-royal-gold/40 bg-royal-ivory/60 p-3 space-y-2.5">
+          <div key={item.id} className={`space-y-2.5 ${ITEM_CARD}`}>
             <img
               src={item.url}
               alt={item.title}
-              className="h-44 w-full rounded-lg object-cover border border-royal-gold/30"
+              loading="lazy"
+              className="h-44 w-full rounded-lg border border-royal-gold/30 object-cover"
             />
             <input
               type="text"
               value={item.caption}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], caption: e.target.value }
-                setItems(next)
-              }}
+              onChange={(e) => setItems(patchAt(items, idx, { caption: e.target.value }))}
               placeholder="Caption (Khmer or English)..."
-              className="khmer-body w-full rounded-lg border border-royal-gold/35 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
+              aria-label={`Caption for ${item.title}`}
+              className={`khmer-body w-full ${ITEM_INPUT}`}
             />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1">
@@ -352,29 +280,27 @@ export const GalleryManager: React.FC<{
                   type="button"
                   disabled={idx === 0}
                   onClick={() => moveItem(idx, -1)}
-                  className="rounded p-1.5 border border-royal-gold/35 bg-royal-ivory disabled:opacity-40"
+                  aria-label="Move photo earlier"
+                  className="rounded border border-royal-gold/35 bg-royal-ivory p-1.5 disabled:opacity-40"
                 >
-                  <ArrowUp className="w-3.5 h-3.5" />
+                  <ArrowUp className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   disabled={idx === items.length - 1}
                   onClick={() => moveItem(idx, 1)}
-                  className="rounded p-1.5 border border-royal-gold/35 bg-royal-ivory disabled:opacity-40"
+                  aria-label="Move photo later"
+                  className="rounded border border-royal-gold/35 bg-royal-ivory p-1.5 disabled:opacity-40"
                 >
-                  <ArrowDown className="w-3.5 h-3.5" />
+                  <ArrowDown className="h-3.5 w-3.5" />
                 </button>
               </div>
               <button
                 type="button"
-                onClick={async () => {
-                  await deleteGalleryPhoto(item)
-                  setItems(items.filter((x) => x.id !== item.id))
-                  await onRefresh()
-                }}
+                onClick={() => handleDelete(item)}
                 className="inline-flex items-center gap-1 rounded-lg bg-royal-champagne px-2.5 py-1.5 text-xs text-royal-ink hover:bg-royal-button"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Delete
+                <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>
             </div>
           </div>
@@ -387,13 +313,21 @@ export const GalleryManager: React.FC<{
 // ---------------------------------------------------------------------------
 // 3. Wedding Program Manager
 // ---------------------------------------------------------------------------
+const PROGRAM_ICON_OPTIONS: { value: WeddingProgramItem['iconKey']; label: string }[] = [
+  { value: 'guests', label: 'Guests' },
+  { value: 'blessings', label: 'Hair Cutting' },
+  { value: 'ritual', label: 'Popil Ritual' },
+  { value: 'lunch', label: 'Lunch' },
+  { value: 'banquet', label: 'Dinner Banquet' },
+  { value: 'cake', label: 'Dance & Cake' },
+]
+
 export const WeddingProgramEditor: React.FC<{
   programs: WeddingProgramItem[]
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ programs, onRefresh }) => {
   const [items, setItems] = useState<WeddingProgramItem[]>(programs)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { saving, saved, error, run } = useSaveAction()
 
   const handleAdd = () => {
     setItems([
@@ -411,100 +345,70 @@ export const WeddingProgramEditor: React.FC<{
     ])
   }
 
-  const handleSave = async () => {
-    setSaving(true)
-    setSaved(false)
-    await saveWeddingPrograms(items)
-    await onRefresh()
-    setSaving(false)
-    setSaved(true)
-  }
+  const handleSave = () =>
+    run(async () => {
+      await saveWeddingPrograms(items)
+      await onRefresh()
+    })
 
   return (
-    <div className="space-y-4 rounded-xl royal-gold-panel p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-royal-ink">Wedding Program Timeline</h2>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="inline-flex items-center gap-1 rounded-lg border border-royal-gold/50 px-3 py-2 text-xs font-medium text-royal-ink"
-          >
-            <Plus className="w-4 h-4" /> Add Item
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium"
-          >
-            <Save className="w-4 h-4 text-royal-ink" />
-            <span>{saving ? 'Saving...' : 'Save Program'}</span>
-          </button>
-        </div>
-      </div>
+    <div className={`space-y-4 ${PANEL}`}>
+      <EditorHeader title="Wedding Program Timeline">
+        <button type="button" onClick={handleAdd} className={OUTLINE_BUTTON}>
+          <Plus className="h-4 w-4" /> Add Item
+        </button>
+        <SaveButton saving={saving} label="Save Program" onClick={handleSave} />
+      </EditorHeader>
 
-      {saved && <p className="text-xs text-royal-ink">Wedding program saved.</p>}
+      <SaveStatus saved={saved} error={error} successMessage="Wedding program saved." />
 
       <div className="space-y-3">
         {items.map((item, idx) => (
-          <div key={item.id} className="grid grid-cols-1 md:grid-cols-12 gap-2.5 rounded-xl border border-royal-gold/35 bg-royal-ivory/60 p-3">
+          <div key={item.id} className={`grid grid-cols-1 gap-2.5 md:grid-cols-12 ${ITEM_CARD}`}>
             <input
               type="text"
               value={item.titleKm}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], titleKm: e.target.value }
-                setItems(next)
-              }}
+              onChange={(e) => setItems(patchAt(items, idx, { titleKm: e.target.value }))}
               placeholder="Title (Khmer)"
-              className="khmer-body md:col-span-4 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
+              aria-label="Title (Khmer)"
+              className={`khmer-body md:col-span-4 ${ITEM_INPUT}`}
             />
             <input
               type="text"
               value={item.timeKm}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], timeKm: e.target.value }
-                setItems(next)
-              }}
+              onChange={(e) => setItems(patchAt(items, idx, { timeKm: e.target.value }))}
               placeholder="Time (Khmer)"
-              className="khmer-body md:col-span-2 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
+              aria-label="Time (Khmer)"
+              className={`khmer-body md:col-span-2 ${ITEM_INPUT}`}
             />
             <input
               type="text"
               value={item.locationKm}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], locationKm: e.target.value }
-                setItems(next)
-              }}
+              onChange={(e) => setItems(patchAt(items, idx, { locationKm: e.target.value }))}
               placeholder="Location"
-              className="khmer-body md:col-span-3 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
+              aria-label="Location"
+              className={`khmer-body md:col-span-3 ${ITEM_INPUT}`}
             />
             <select
               value={item.iconKey}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], iconKey: e.target.value as WeddingProgramItem['iconKey'] }
-                setItems(next)
-              }}
-              className="md:col-span-2 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2 py-1.5 text-xs text-royal-ink"
+              onChange={(e) => setItems(patchAt(items, idx, { iconKey: e.target.value as WeddingProgramItem['iconKey'] }))}
+              aria-label="Icon"
+              className={`md:col-span-2 ${ITEM_INPUT}`}
             >
-              <option value="guests">Guests</option>
-              <option value="blessings">Hair Cutting</option>
-              <option value="ritual">Popil Ritual</option>
-              <option value="lunch">Lunch</option>
-              <option value="banquet">Dinner Banquet</option>
-              <option value="cake">Dance &amp; Cake</option>
+              {PROGRAM_ICON_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
-            <div className="md:col-span-1 flex items-center justify-end gap-1">
+            <div className="flex items-center justify-end gap-1 md:col-span-1">
               <button
                 type="button"
                 onClick={() => setItems(items.filter((_, i) => i !== idx))}
+                aria-label="Remove item"
                 className="rounded p-1.5 text-royal-ink hover:bg-royal-champagne"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -519,147 +423,95 @@ export const WeddingProgramEditor: React.FC<{
 // ---------------------------------------------------------------------------
 export const VenueEditor: React.FC<{
   venue: WeddingVenue
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ venue, onRefresh }) => {
-  const [form, setForm] = useState<WeddingVenue>(venue)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { form, set } = useFormState(venue)
+  const { saving, saved, error, run } = useSaveAction()
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
-    setSaved(false)
-    await saveWeddingVenue(form)
-    await onRefresh()
-    setSaving(false)
-    setSaved(true)
+    return run(async () => {
+      await saveWeddingVenue(form)
+      await onRefresh()
+    })
   }
 
+  const coordinate = (value: string) => (value ? Number(value) : null)
+
   return (
-    <form onSubmit={handleSave} className="space-y-4 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-royal-ink">Wedding Venue &amp; Google Maps</h2>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium"
-        >
-          <Save className="w-4 h-4 text-royal-ink" />
-          <span>{saving ? 'Saving...' : 'Save Venue'}</span>
-        </button>
+    <form onSubmit={handleSave} className={`space-y-4 ${PANEL}`}>
+      <EditorHeader title="Wedding Venue &amp; Google Maps">
+        <SaveButton saving={saving} label="Save Venue" />
+      </EditorHeader>
+
+      <SaveStatus saved={saved} error={error} successMessage="Venue information saved." />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Field khmer label="Venue Name (Khmer)" value={form.nameKm} onChange={set('nameKm')} />
+        <Field label="Venue Name (English)" value={form.nameEn} onChange={set('nameEn')} />
+        <Field label="Hall / Ballroom" value={form.hallName} onChange={set('hallName')} />
       </div>
 
-      {saved && <p className="text-xs text-royal-ink">Venue information saved.</p>}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Venue Name (Khmer)</label>
-          <input
-            type="text"
-            value={form.nameKm}
-            onChange={(e) => setForm({ ...form, nameKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Venue Name (English)</label>
-          <input
-            type="text"
-            value={form.nameEn}
-            onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Hall / Ballroom</label>
-          <input
-            type="text"
-            value={form.hallName}
-            onChange={(e) => setForm({ ...form, hallName: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Field
+          khmer
+          label="Address (Khmer)"
+          value={form.addressKm}
+          onChange={set('addressKm')}
+          placeholder="បញ្ចូលអាសយដ្ឋានពិតប្រាកដ..."
+        />
+        <Field
+          label="Address (English)"
+          value={form.addressEn}
+          onChange={set('addressEn')}
+          placeholder="Enter exact street address..."
+        />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Address (Khmer)</label>
-          <input
-            type="text"
-            value={form.addressKm}
-            onChange={(e) => setForm({ ...form, addressKm: e.target.value })}
-            placeholder="បញ្ចូលអាសយដ្ឋានពិតប្រាកដ..."
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Address (English)</label>
-          <input
-            type="text"
-            value={form.addressEn}
-            onChange={(e) => setForm({ ...form, addressEn: e.target.value })}
-            placeholder="Enter exact street address..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Field
+          type="number"
+          step="any"
+          label="Latitude (Optional)"
+          value={form.latitude ?? ''}
+          onChange={(v) => set('latitude')(coordinate(v))}
+          placeholder="e.g. 11.56..."
+        />
+        <Field
+          type="number"
+          step="any"
+          label="Longitude (Optional)"
+          value={form.longitude ?? ''}
+          onChange={(v) => set('longitude')(coordinate(v))}
+          placeholder="e.g. 104.93..."
+        />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Latitude (Optional)</label>
-          <input
-            type="number"
-            step="any"
-            value={form.latitude ?? ''}
-            onChange={(e) => setForm({ ...form, latitude: e.target.value ? Number(e.target.value) : null })}
-            placeholder="e.g. 11.56..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Longitude (Optional)</label>
-          <input
-            type="number"
-            step="any"
-            value={form.longitude ?? ''}
-            onChange={(e) => setForm({ ...form, longitude: e.target.value ? Number(e.target.value) : null })}
-            placeholder="e.g. 104.93..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Google Maps Share URL</label>
-          <input
-            type="url"
-            value={form.googleMapsUrl}
-            onChange={(e) => setForm({ ...form, googleMapsUrl: e.target.value })}
-            placeholder="https://maps.google.com/..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-xs text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Directions URL</label>
-          <input
-            type="url"
-            value={form.directionsUrl}
-            onChange={(e) => setForm({ ...form, directionsUrl: e.target.value })}
-            placeholder="https://www.google.com/maps/dir/..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-xs text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Google Maps Embed URL (iframe src)</label>
-          <input
-            type="url"
-            value={form.googleMapsEmbedUrl}
-            onChange={(e) => setForm({ ...form, googleMapsEmbedUrl: e.target.value })}
-            placeholder="https://www.google.com/maps/embed?pb=..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-xs text-royal-ink"
-          />
-        </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Field
+          compact
+          type="url"
+          label="Google Maps Share URL"
+          value={form.googleMapsUrl}
+          onChange={set('googleMapsUrl')}
+          placeholder="https://maps.google.com/..."
+        />
+        <Field
+          compact
+          type="url"
+          label="Directions URL"
+          value={form.directionsUrl}
+          onChange={set('directionsUrl')}
+          placeholder="https://www.google.com/maps/dir/..."
+        />
+        <Field
+          compact
+          type="url"
+          label="Google Maps Embed URL (iframe src)"
+          value={form.googleMapsEmbedUrl}
+          onChange={set('googleMapsEmbedUrl')}
+          placeholder="https://www.google.com/maps/embed?pb=..."
+        />
       </div>
 
       <MediaUploadField
@@ -667,7 +519,7 @@ export const VenueEditor: React.FC<{
         kind="image"
         folder="venue"
         value={form.venuePhotoUrl}
-        onChange={(url) => setForm({ ...form, venuePhotoUrl: url })}
+        onChange={set('venuePhotoUrl')}
       />
     </form>
   )
@@ -679,102 +531,56 @@ export const VenueEditor: React.FC<{
 export const GiftEditor: React.FC<{
   gift: GiftSettings
   settings: WeddingSettings
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ gift, settings, onRefresh }) => {
-  const [form, setForm] = useState<GiftSettings>(gift)
+  const { form, set } = useFormState(gift)
   const [sectionEnabled, setSectionEnabled] = useState(settings.giftSectionEnabled)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { saving, saved, error, run } = useSaveAction()
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
-    setSaving(true)
-    setSaved(false)
-    await saveGiftSettings(form)
-    await saveWeddingSettings({ ...settings, giftSectionEnabled: sectionEnabled })
-    await onRefresh()
-    setSaving(false)
-    setSaved(true)
+    return run(async () => {
+      await saveGiftSettings(form)
+      await saveWeddingSettings({ ...settings, giftSectionEnabled: sectionEnabled })
+      await onRefresh()
+    })
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-4 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-royal-ink">Wedding Gift &amp; Optional KHQR</h2>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium"
-        >
-          <Save className="w-4 h-4 text-royal-ink" />
-          <span>{saving ? 'Saving...' : 'Save Gift Settings'}</span>
-        </button>
-      </div>
+    <form onSubmit={handleSave} className={`space-y-4 ${PANEL}`}>
+      <EditorHeader title="Wedding Gift &amp; Optional KHQR">
+        <SaveButton saving={saving} label="Save Gift Settings" />
+      </EditorHeader>
 
-      {saved && <p className="text-xs text-royal-ink">Gift settings saved.</p>}
+      <SaveStatus saved={saved} error={error} successMessage="Gift settings saved." />
 
-      <div className="flex flex-wrap gap-6 text-sm text-royal-ink">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={sectionEnabled && form.isEnabled}
-            onChange={(e) => {
-              setSectionEnabled(e.target.checked)
-              setForm({ ...form, isEnabled: e.target.checked })
-            }}
-          />
-          <span>Display Wedding Gift Section on Public Invitation</span>
-        </label>
-
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={form.showPaymentDetails}
-            onChange={(e) => setForm({ ...form, showPaymentDetails: e.target.checked })}
-          />
-          <span>Display Configured Bank / KHQR Details</span>
-        </label>
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-royal-ink mb-1">Gift Blessing Message (Khmer)</label>
-        <textarea
-          rows={2}
-          value={form.messageKm}
-          onChange={(e) => setForm({ ...form, messageKm: e.target.value })}
-          className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+      <div className="flex flex-wrap gap-6">
+        <CheckboxField
+          label="Display Wedding Gift Section on Public Invitation"
+          checked={sectionEnabled && form.isEnabled}
+          onChange={(checked) => {
+            setSectionEnabled(checked)
+            set('isEnabled')(checked)
+          }}
+        />
+        <CheckboxField
+          label="Display Configured Bank / KHQR Details"
+          checked={form.showPaymentDetails}
+          onChange={set('showPaymentDetails')}
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Bank Name</label>
-          <input
-            type="text"
-            value={form.bankName}
-            onChange={(e) => setForm({ ...form, bankName: e.target.value })}
-            placeholder="e.g. ABA Bank / ACLEDA Bank"
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Account Holder Name</label>
-          <input
-            type="text"
-            value={form.accountHolderName}
-            onChange={(e) => setForm({ ...form, accountHolderName: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-royal-ink mb-1">Account Number</label>
-          <input
-            type="text"
-            value={form.accountNumber}
-            onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm font-mono text-royal-ink"
-          />
-        </div>
+      <Field khmer rows={2} label="Gift Blessing Message (Khmer)" value={form.messageKm} onChange={set('messageKm')} />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Field
+          label="Bank Name"
+          value={form.bankName}
+          onChange={set('bankName')}
+          placeholder="e.g. ABA Bank / ACLEDA Bank"
+        />
+        <Field label="Account Holder Name" value={form.accountHolderName} onChange={set('accountHolderName')} />
+        <Field mono label="Account Number" value={form.accountNumber} onChange={set('accountNumber')} />
       </div>
 
       <MediaUploadField
@@ -782,7 +588,7 @@ export const GiftEditor: React.FC<{
         kind="image"
         folder="khqr"
         value={form.khqrImageUrl}
-        onChange={(url) => setForm({ ...form, khqrImageUrl: url })}
+        onChange={set('khqrImageUrl')}
       />
     </form>
   )
@@ -793,65 +599,41 @@ export const GiftEditor: React.FC<{
 // ---------------------------------------------------------------------------
 export const MusicEditor: React.FC<{
   settings: WeddingSettings
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ settings, onRefresh }) => {
   const [musicUrl, setMusicUrl] = useState(settings.musicUrl)
   const [musicTitle, setMusicTitle] = useState(settings.musicTitle)
   const [musicEnabled, setMusicEnabled] = useState(settings.musicEnabled)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { saving, saved, error, run } = useSaveAction()
 
-  const handleSave = async () => {
-    setSaving(true)
-    setSaved(false)
-    await saveWeddingSettings({ ...settings, musicUrl, musicTitle, musicEnabled })
-    await onRefresh()
-    setSaving(false)
-    setSaved(true)
-  }
+  const handleSave = () =>
+    run(async () => {
+      await saveWeddingSettings({ ...settings, musicUrl, musicTitle, musicEnabled })
+      await onRefresh()
+    })
 
   return (
-    <div className="space-y-4 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-royal-ink">Background Khmer Instrumental Music</h2>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={handleSave}
-          className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium"
-        >
-          <Save className="w-4 h-4 text-royal-ink" />
-          <span>{saving ? 'Saving...' : 'Save Music Settings'}</span>
-        </button>
-      </div>
+    <div className={`space-y-4 ${PANEL}`}>
+      <EditorHeader title="Background Khmer Instrumental Music">
+        <SaveButton saving={saving} label="Save Music Settings" onClick={handleSave} />
+      </EditorHeader>
 
-      {saved && <p className="text-xs text-royal-ink">Music settings saved.</p>}
+      <SaveStatus saved={saved} error={error} successMessage="Music settings saved." />
 
-      <label className="flex items-center gap-2 text-sm text-royal-ink">
-        <input
-          type="checkbox"
-          checked={musicEnabled}
-          onChange={(e) => setMusicEnabled(e.target.checked)}
-        />
-        <span>Enable Background Wedding Music (plays after guest interaction &amp; after video)</span>
-      </label>
+      <CheckboxField
+        label="Enable Background Wedding Music (plays after guest interaction & after video)"
+        checked={musicEnabled}
+        onChange={setMusicEnabled}
+      />
 
-      <div>
-        <label className="block text-xs font-medium text-royal-ink mb-1">Track Display Title</label>
-        <input
-          type="text"
-          value={musicTitle}
-          onChange={(e) => setMusicTitle(e.target.value)}
-          className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-        />
-      </div>
+      <Field label="Track Display Title" value={musicTitle} onChange={setMusicTitle} />
 
       <MediaUploadField
         label="Instrumental Audio Track (MP3 / M4A / OGG / WAV)"
         kind="audio"
         folder="music"
         value={musicUrl}
-        onChange={(url) => setMusicUrl(url)}
+        onChange={setMusicUrl}
       />
     </div>
   )
@@ -862,75 +644,49 @@ export const MusicEditor: React.FC<{
 // ---------------------------------------------------------------------------
 export const WebsiteSettingsEditor: React.FC<{
   settings: WeddingSettings
-  onRefresh: () => Promise<void>
+  onRefresh: OnRefresh
 }> = ({ settings, onRefresh }) => {
   const [siteTitle, setSiteTitle] = useState(settings.siteTitle)
   const [particlesEnabled, setParticlesEnabled] = useState(settings.particlesEnabled)
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const { saving, saved, error, run } = useSaveAction()
 
-  const handleSave = async () => {
-    setSaving(true)
-    setSaved(false)
-    await saveWeddingSettings({ ...settings, siteTitle, particlesEnabled })
+  const handleSave = () =>
+    run(async () => {
+      await saveWeddingSettings({ ...settings, siteTitle, particlesEnabled })
+      await onRefresh()
+    })
+
+  const handleResetDemo = async () => {
+    resetDemoState()
     await onRefresh()
-    setSaving(false)
-    setSaved(true)
   }
 
   return (
-    <div className="space-y-5 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-royal-ink">Website Settings &amp; Environment</h2>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={handleSave}
-          className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium"
-        >
-          <Save className="w-4 h-4 text-royal-ink" />
-          <span>{saving ? 'Saving...' : 'Save Settings'}</span>
-        </button>
-      </div>
+    <div className={`space-y-5 ${PANEL}`}>
+      <EditorHeader title="Website Settings &amp; Environment">
+        <SaveButton saving={saving} label="Save Settings" onClick={handleSave} />
+      </EditorHeader>
 
-      {saved && <p className="text-xs text-royal-ink">Website settings saved.</p>}
+      <SaveStatus saved={saved} error={error} successMessage="Website settings saved." />
 
-      <div>
-        <label className="block text-xs font-medium text-royal-ink mb-1">Browser Tab / SEO Title</label>
-        <input
-          type="text"
-          value={siteTitle}
-          onChange={(e) => setSiteTitle(e.target.value)}
-          className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
-        />
-      </div>
+      <Field khmer label="Browser Tab / SEO Title" value={siteTitle} onChange={setSiteTitle} />
 
-      <label className="flex items-center gap-2 text-sm text-royal-ink">
-        <input
-          type="checkbox"
-          checked={particlesEnabled}
-          onChange={(e) => setParticlesEnabled(e.target.checked)}
-        />
-        <span>Enable Falling Golden Stars</span>
-      </label>
+      <CheckboxField label="Enable Falling Golden Stars" checked={particlesEnabled} onChange={setParticlesEnabled} />
 
-      <div className="rounded-xl border border-royal-gold/35 bg-royal-ivory p-4 text-xs text-royal-ink space-y-2">
+      <div className="space-y-2 rounded-xl border border-royal-gold/35 bg-royal-ivory p-4 text-xs text-royal-ink">
         <p className="font-semibold text-royal-ink">
-          Backend Mode: {isMongoConfigured ? 'Connected to Neon Postgres' : 'Local Demo Storage Mode'}
+          Backend Mode: {isApiConfigured ? 'Connected to Neon Postgres' : 'Local Demo Storage Mode'}
         </p>
-        {!isMongoConfigured && (
+        {!isApiConfigured && (
           <>
             <p>
-              To connect the production MongoDB API and secure admin session, set{' '}
-              <code>VITE_MONGODB_API_URL</code> in <code>.env</code>, then run the full-stack app with{' '}
-              <code>vercel dev</code>. Server secrets are documented in <code>.env.example</code>.
+              To connect the production API and secure admin session, set <code>VITE_MONGODB_API_URL</code> in{' '}
+              <code>.env</code>, then run the full-stack app with <code>vercel dev</code>. Server secrets are
+              documented in <code>.env.example</code>.
             </p>
             <button
               type="button"
-              onClick={async () => {
-                resetDemoState()
-                await onRefresh()
-              }}
+              onClick={handleResetDemo}
               className="rounded-lg border border-royal-gold/40 bg-royal-ivory px-3 py-1.5 font-medium text-royal-ink hover:bg-royal-champagne/40"
             >
               Reset Local Demo Data to Defaults

@@ -33,6 +33,7 @@ import {
   upsertGuestWithInvitation,
 } from '../../lib/weddingApi'
 import type { GuestType, GuestWithInvitation } from '../../types/wedding'
+import Select from '../ui/Select'
 
 interface GuestsManagerProps {
   guests: GuestWithInvitation[]
@@ -127,6 +128,8 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
       setEditorOpen(false)
       setFeedback(editingGuest ? 'Guest updated.' : 'Guest & unique invitation link generated.')
       await onRefresh()
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Could not save the guest.')
     } finally {
       setBusy(false)
     }
@@ -158,6 +161,8 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
       setBulkLines('')
       setFeedback(`Generated ${count} personalized invitation links.`)
       await onRefresh()
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Could not generate invitation links.')
     } finally {
       setBusy(false)
     }
@@ -282,30 +287,30 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
           />
         </div>
 
-        <select
+        <Select<'all' | GuestType>
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as 'all' | GuestType)}
-          className="rounded-lg border border-royal-gold/40 bg-royal-ivory px-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
-        >
-          <option value="all">All Guest Types</option>
-          <option value="individual">Individual (ភ្ញៀវកិត្តិយស)</option>
-          <option value="couple">Couple (គូស្វាមីភរិយា)</option>
-          <option value="family">Family (ក្រុមគ្រួសារ)</option>
-          <option value="company">Company (ស្ថាប័ន / ក្រុមហ៊ុន)</option>
-        </select>
+          onChange={setTypeFilter}
+          options={[
+            { value: 'all', label: 'All Guest Types' },
+            { value: 'individual', label: 'Individual (ភ្ញៀវកិត្តិយស)' },
+            { value: 'couple', label: 'Couple (គូស្វាមីភរិយា)' },
+            { value: 'family', label: 'Family (ក្រុមគ្រួសារ)' },
+            { value: 'company', label: 'Company (ស្ថាប័ន / ក្រុមហ៊ុន)' },
+          ]}
+          className="sm:min-w-[14rem]"
+        />
 
-        <select
+        <Select<'all' | 'opened' | 'unopened' | 'disabled'>
           value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as 'all' | 'opened' | 'unopened' | 'disabled')
-          }
-          className="rounded-lg border border-royal-gold/40 bg-royal-ivory px-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
-        >
-          <option value="all">All Invitation Statuses</option>
-          <option value="opened">Opened Invitations</option>
-          <option value="unopened">Unopened Invitations</option>
-          <option value="disabled">Disabled Links</option>
-        </select>
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: 'All Invitation Statuses' },
+            { value: 'opened', label: 'Opened Invitations' },
+            { value: 'unopened', label: 'Unopened Invitations' },
+            { value: 'disabled', label: 'Disabled Links' },
+          ]}
+          className="sm:min-w-[14rem]"
+        />
       </div>
 
       {/* Guests Table */}
@@ -537,16 +542,16 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                   <label className="block text-xs font-medium text-royal-ink mb-1">
                     Guest Type
                   </label>
-                  <select
+                  <Select<GuestType>
                     value={guestType}
-                    onChange={(e) => setGuestType(e.target.value as GuestType)}
-                    className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
-                  >
-                    <option value="individual">Individual</option>
-                    <option value="couple">Couple</option>
-                    <option value="family">Family</option>
-                    <option value="company">Company</option>
-                  </select>
+                    onChange={setGuestType}
+                    options={[
+                      { value: 'individual', label: 'Individual' },
+                      { value: 'couple', label: 'Couple' },
+                      { value: 'family', label: 'Family' },
+                      { value: 'company', label: 'Company' },
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -635,16 +640,16 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
               Enter one guest per line. Optionally separate Khmer and English names with <code>|</code> (e.g. <code>លោក សុខា | Mr. Sokha</code>).
             </p>
             <form onSubmit={handleBulkGenerate} className="space-y-3">
-              <select
+              <Select<GuestType>
                 value={bulkType}
-                onChange={(e) => setBulkType(e.target.value as GuestType)}
-                className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
-              >
-                <option value="individual">Default Type: Individual</option>
-                <option value="couple">Default Type: Couple</option>
-                <option value="family">Default Type: Family</option>
-                <option value="company">Default Type: Company</option>
-              </select>
+                onChange={setBulkType}
+                options={[
+                  { value: 'individual', label: 'Default Type: Individual' },
+                  { value: 'couple', label: 'Default Type: Couple' },
+                  { value: 'family', label: 'Default Type: Family' },
+                  { value: 'company', label: 'Default Type: Company' },
+                ]}
+              />
 
               <textarea
                 rows={6}

@@ -2,13 +2,13 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Lock, LogIn, ShieldCheck } from 'lucide-react'
 import { GoldenOrnamentalFrame } from '../../components/cultural/KbachOrnament'
-import { isMongoConfigured } from '../../lib/backend'
+import { isApiConfigured } from '../../lib/backend'
 import { signInAdmin } from '../../lib/weddingApi'
 
 export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate()
-  const [email, setEmail] = useState(isMongoConfigured ? '' : 'admin@wedding.example.com')
-  const [password, setPassword] = useState(isMongoConfigured ? '' : 'demo-admin-access')
+  const [email, setEmail] = useState(isApiConfigured ? '' : 'admin@wedding.example.com')
+  const [password, setPassword] = useState(isApiConfigured ? '' : 'demo-admin-access')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,7 +45,7 @@ export const AdminLoginPage: React.FC = () => {
               <h1 className="text-base font-semibold">Administrator Sign In</h1>
             </div>
 
-            {!isMongoConfigured && (
+            {!isApiConfigured && (
               <div className="rounded-lg border border-royal-gold/55 bg-royal-champagne px-3 py-2 text-xs text-royal-ink">
                 <strong>Local Demo Mode:</strong> The MongoDB API is not enabled in <code>.env</code> yet. You can sign in directly to test all admin features locally.
               </div>

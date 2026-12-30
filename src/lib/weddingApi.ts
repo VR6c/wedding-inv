@@ -5,7 +5,7 @@ import {
   saveDemoState,
   submitDemoGuestRsvp,
 } from './demoStore'
-import { apiRequest, isMongoConfigured } from './backend'
+import { apiRequest, isApiConfigured } from './backend'
 import { compressImageFile, validateUploadFile } from './imageCompression'
 import { generateInvitationToken } from './utils'
 import type {
@@ -32,7 +32,7 @@ export interface AdminSnapshot {
 }
 
 export async function fetchInvitationByToken(token: string): Promise<PublicInvitationPayload> {
-  if (!isMongoConfigured) return getDemoPublicInvitationPayload(token)
+  if (!isApiConfigured) return getDemoPublicInvitationPayload(token)
   return apiRequest<PublicInvitationPayload>('invitation', {}, { token: token.trim() })
 }
 
@@ -41,7 +41,7 @@ export async function trackInvitationEvent(
   eventType: InvitationActivity['eventType']
 ): Promise<void> {
   if (!token) return
-  if (!isMongoConfigured) return recordDemoInvitationEvent(token, eventType)
+  if (!isApiConfigured) return recordDemoInvitationEvent(token, eventType)
   await apiRequest<void>('invitation-event', {
     method: 'POST',
     body: JSON.stringify({ token: token.trim(), eventType }),
@@ -54,7 +54,7 @@ export async function submitGuestRsvp(
   guestsCount: number,
   note: string
 ): Promise<void> {
-  if (!isMongoConfigured) return submitDemoGuestRsvp(token, status, guestsCount, note)
+  if (!isApiConfigured) return submitDemoGuestRsvp(token, status, guestsCount, note)
   await apiRequest<void>('rsvp', {
     method: 'POST',
     body: JSON.stringify({ token: token.trim(), status, guestsCount, note }),
@@ -62,7 +62,7 @@ export async function submitGuestRsvp(
 }
 
 export async function signInAdmin(email: string, password: string): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     if (!email.trim() || !password.trim()) throw new Error('Please enter email and password.')
     sessionStorage.setItem('khmer_wedding_demo_admin', email.trim())
     return
@@ -74,7 +74,7 @@ export async function signInAdmin(email: string, password: string): Promise<void
 }
 
 export async function signOutAdmin(): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     sessionStorage.removeItem('khmer_wedding_demo_admin')
     return
   }
@@ -82,7 +82,7 @@ export async function signOutAdmin(): Promise<void> {
 }
 
 export async function getAdminSession(): Promise<{ authenticated: boolean; email: string | null }> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const email = sessionStorage.getItem('khmer_wedding_demo_admin')
     return { authenticated: Boolean(email), email }
   }
@@ -90,7 +90,7 @@ export async function getAdminSession(): Promise<{ authenticated: boolean; email
 }
 
 export async function fetchAdminSnapshot(): Promise<AdminSnapshot> {
-  if (!isMongoConfigured) return loadDemoState()
+  if (!isApiConfigured) return loadDemoState()
   return apiRequest<AdminSnapshot>('admin-snapshot')
 }
 
@@ -104,7 +104,7 @@ export async function upsertGuestWithInvitation(input: {
   expectedPartySize: number
   isActive?: boolean
 }): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     const now = new Date().toISOString()
     if (input.id) {
@@ -168,7 +168,7 @@ export async function bulkImportGuests(
   }>
 ): Promise<number> {
   if (rows.length === 0) return 0
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     for (const row of rows) await upsertGuestWithInvitation(row)
     return rows.length
   }
@@ -180,7 +180,7 @@ export async function bulkImportGuests(
 }
 
 export async function toggleInvitationStatus(invitationId: string, isActive: boolean): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     const guest = state.guests.find((item) => item.invitation?.id === invitationId)
     if (guest?.invitation) guest.invitation.isActive = isActive
@@ -194,7 +194,7 @@ export async function toggleInvitationStatus(invitationId: string, isActive: boo
 }
 
 export async function regenerateInvitationToken(invitationId: string): Promise<string> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const token = generateInvitationToken(12)
     const state = loadDemoState()
     const guest = state.guests.find((item) => item.invitation?.id === invitationId)
@@ -210,7 +210,7 @@ export async function regenerateInvitationToken(invitationId: string): Promise<s
 }
 
 export async function deleteGuest(guestId: string): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.guests = state.guests.filter((guest) => guest.id !== guestId)
     saveDemoState(state)
@@ -227,7 +227,7 @@ async function save(operation: string, value: unknown): Promise<void> {
 }
 
 export async function saveWeddingSettings(settings: WeddingSettings): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.settings = { ...settings, updatedAt: new Date().toISOString() }
     saveDemoState(state)
@@ -237,7 +237,7 @@ export async function saveWeddingSettings(settings: WeddingSettings): Promise<vo
 }
 
 export async function saveWeddingPrograms(programs: WeddingProgramItem[]): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.programs = programs
     saveDemoState(state)
@@ -247,7 +247,7 @@ export async function saveWeddingPrograms(programs: WeddingProgramItem[]): Promi
 }
 
 export async function saveWeddingVenue(venue: WeddingVenue): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.venue = { ...venue, updatedAt: new Date().toISOString() }
     saveDemoState(state)
@@ -257,7 +257,7 @@ export async function saveWeddingVenue(venue: WeddingVenue): Promise<void> {
 }
 
 export async function saveGiftSettings(gift: GiftSettings): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.gift = { ...gift, updatedAt: new Date().toISOString() }
     saveDemoState(state)
@@ -278,7 +278,7 @@ export async function uploadWeddingMediaFile(
   let width: number | undefined
   let height: number | undefined
   if (kind === 'image') {
-    const compressed = await compressImageFile(file, isMongoConfigured ? 1800 : 1400, 0.82)
+    const compressed = await compressImageFile(file, isApiConfigured ? 1800 : 1400, 0.82)
     uploadFile = new File([compressed.blob], `${file.name.replace(/\.[^.]+$/, '')}.${compressed.extension}`, {
       type: compressed.blob.type,
     })
@@ -286,11 +286,11 @@ export async function uploadWeddingMediaFile(
     height = compressed.height
   }
 
-  if (isMongoConfigured && uploadFile.size > 4 * 1024 * 1024) {
+  if (isApiConfigured && uploadFile.size > 4 * 1024 * 1024) {
     throw new Error('MongoDB media uploads must be 4 MB or smaller on the current Vercel setup.')
   }
 
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     if (kind === 'image') {
       const url = await new Promise<string>((resolve) => {
         const reader = new FileReader()
@@ -316,7 +316,7 @@ export async function uploadWeddingMediaFile(
 export async function addGalleryPhoto(
   item: Omit<WeddingMediaItem, 'id' | 'createdAt'>
 ): Promise<WeddingMediaItem> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     const created = { ...item, id: `gal-${Date.now()}`, createdAt: new Date().toISOString() }
     state.gallery.push(created)
@@ -330,7 +330,7 @@ export async function addGalleryPhoto(
 }
 
 export async function saveGalleryOrder(items: WeddingMediaItem[]): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.gallery = items.map((item, index) => ({ ...item, sortOrder: index + 1 }))
     saveDemoState(state)
@@ -340,7 +340,7 @@ export async function saveGalleryOrder(items: WeddingMediaItem[]): Promise<void>
 }
 
 export async function deleteGalleryPhoto(item: WeddingMediaItem): Promise<void> {
-  if (!isMongoConfigured) {
+  if (!isApiConfigured) {
     const state = loadDemoState()
     state.gallery = state.gallery.filter((photo) => photo.id !== item.id)
     saveDemoState(state)

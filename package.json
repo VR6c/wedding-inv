@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "node --env-file-if-exists=.env.development --env-file-if-exists=.env.local \"$(command -v vercel)\" dev --listen 3000",
     "build": "tsc -b && tsc -p tsconfig.api.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p tsconfig.api.json",

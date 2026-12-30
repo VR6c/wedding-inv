@@ -218,7 +218,7 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   inset: 0;
   z-index: 4;
   border: clamp(1.5rem, 6vw, 3.5rem) solid transparent;
-  border-image-source: url('./assets/ornate-khmer-gold-border-frame.png');
+  border-image-source: url('./assets/ornate-khmer-gold-border-frame.webp');
   border-image-slice: 30%;
   border-image-width: 1;
   border-image-repeat: stretch;
@@ -230,7 +230,7 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   background:
     linear-gradient(180deg, rgb(var(--royal-ivory) / 0.34), rgb(var(--royal-ivory) / 0.24) 54%, rgb(var(--royal-ivory) / 0.4)),
-    url('./assets/angkor-wat-sunrise.png') center / cover no-repeat;
+    url('./assets/angkor-wat-sunrise.webp') center / cover no-repeat;
   background-clip: padding-box;
 }
 
@@ -392,7 +392,7 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
 .invitation-guest-nameplate {
   display: grid;
   place-items: center;
-  background: url('./assets/ornate-gold-khmer-nameplate-olive-green.png') center / 100% 100% no-repeat;
+  background: url('./assets/ornate-gold-khmer-nameplate-olive-green.webp') center / 100% 100% no-repeat;
 }
 
 .invitation-guest-nameplate::before,
@@ -421,7 +421,7 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: url('./assets/ornate-golden-khmer-lotus-emblem.png') center top /
+  background: url('./assets/ornate-golden-khmer-lotus-emblem.webp') center top /
     clamp(9rem, 18vw, 16rem) auto repeat;
   border-radius: inherit;
   opacity: 0.11;
