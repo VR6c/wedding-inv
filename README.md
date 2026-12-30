@@ -54,7 +54,7 @@ This serves both the Vite frontend and the `/api` function. Plain `npm run dev` 
 ## Production Setup (Neon + Vercel)
 
 ### 1. Neon Database
-The Neon project is declared in `neon.ts` (`neon deploy` provisions it and writes `DATABASE_URL` to `.env.local`). The API creates its tables and seeds wedding defaults on its first request. Uploaded media is stored in the `wedding_uploads` table.
+The Neon project is declared in `neon.ts` (`neon deploy` provisions it and writes `DATABASE_URL` to `.env.local`). The API creates its tables and the initial admin on its first request. Load the default wedding content once with `npm run seed` (it reads `DATABASE_URL` from `.env.local` and never overwrites existing rows). Uploaded media is stored in the `wedding_uploads` table.
 
 The media endpoint accepts files up to 4 MB so requests and responses stay inside the standard Vercel Function payload limit. Images are compressed to WebP in the browser. Optimize optional audio files before uploading, or connect dedicated object storage for larger media.
 
