@@ -59,6 +59,7 @@ const SCHEMA = [
     id text PRIMARY KEY, guest_id text NOT NULL UNIQUE, token text NOT NULL, token_upper text NOT NULL UNIQUE,
     is_active boolean NOT NULL DEFAULT true, opened_at text, open_count int NOT NULL DEFAULT 0,
     rsvp_status text NOT NULL DEFAULT 'pending', rsvp_guests_count int, rsvp_note text, rsvp_at text, created_at text NOT NULL)`,
+  `ALTER TABLE wedding_invitations ADD COLUMN IF NOT EXISTS wish jsonb`,
   `CREATE TABLE IF NOT EXISTS wedding_activity (
     id text PRIMARY KEY, invitation_id text, guest_name_km text, guest_name_en text,
     event_type text NOT NULL, user_agent text, created_at text NOT NULL)`,
@@ -120,7 +121,7 @@ function invitationJson(row: Row): JsonRecord {
   return {
     id: row.id, guestId: row.guest_id, token: row.token, isActive: row.is_active, openedAt: row.opened_at,
     openCount: row.open_count, rsvpStatus: row.rsvp_status, rsvpGuestsCount: row.rsvp_guests_count,
-    rsvpNote: row.rsvp_note, rsvpAt: row.rsvp_at, createdAt: row.created_at,
+    rsvpNote: row.rsvp_note, rsvpAt: row.rsvp_at, wish: row.wish ?? undefined, createdAt: row.created_at,
   }
 }
 
@@ -230,8 +231,13 @@ async function publicPayload(sql: Sql, rawToken: string): Promise<JsonRecord> {
   const invitation = rows[0]
   if (!invitation) return { status: 'not_found', ...common }
   if (!invitation.is_active) return { status: 'disabled', ...common }
+  const otherWishes = await sql.query(
+    `SELECT wish FROM wedding_invitations WHERE id <> $1 AND is_active AND wish IS NOT NULL ORDER BY wish->>'updatedAt' DESC`,
+    [invitation.id]
+  )
   return {
     status: 'valid',
+    otherWishes: otherWishes.map((item) => item.wish),
     guest: {
       nameKm: invitation.name_km,
       nameEn: invitation.name_en,
@@ -240,6 +246,7 @@ async function publicPayload(sql: Sql, rawToken: string): Promise<JsonRecord> {
     },
     invitation: {
       token: invitation.token,
+      wish: invitation.wish ?? undefined,
       openedAt: invitation.opened_at ?? null,
       rsvpStatus: invitation.rsvp_status,
       rsvpGuestsCount: invitation.rsvp_guests_count ?? null,
@@ -300,6 +307,44 @@ async function recordActivity(
   )
 }
 
+const MAX_WISH_LENGTH = 300
+
+function createGuestWish(author: string, input: unknown): JsonRecord {
+  const message = typeof input === 'string' ? input.trim() : ''
+  if (!message || message.length > MAX_WISH_LENGTH) {
+    throw Object.assign(new Error('Invalid guest wish.'), { status: 400 })
+  }
+  return { author, message, updatedAt: new Date().toISOString() }
+}
+
+async function notifyGuestWish(wish: JsonRecord): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim()
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim()
+  if (!token || !chatId) return
+
+  // The wish is already stored. A failed alert must not cause a second submission.
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: `💌 សារជូនពរពីភ្ញៀវកិត្តិយស\n\nពី ៖ ${wish.author}\n\n${wish.message}`,
+        link_preview_options: { is_disabled: true },
+      }),
+    })
+    const result = await response.json() as { ok?: boolean }
+    if (!response.ok || !result.ok) {
+      console.warn('Telegram rejected the wedding wish alert. HTTP status', response.status)
+    }
+  } catch {
+    // Fetch errors may include the bot token in the URL.
+    console.warn('Telegram wedding wish alert could not be delivered.')
+  }
+}
+
 async function activeInvitation(sql: Sql, rawToken: unknown): Promise<Row | undefined> {
   const rows = await sql.query(
     `SELECT * FROM wedding_invitations WHERE token_upper = $1 AND is_active`,
@@ -332,6 +377,22 @@ async function handle(request: Request): Promise<Response> {
     }
     await recordActivity(db, invitation, eventType, request.headers.get('user-agent')?.slice(0, 300) || null, now)
     return noContent()
+  }
+  if (operation === 'guest-wish' && (request.method === 'POST' || request.method === 'DELETE')) {
+    const input = await body(request)
+    const invitation = await activeInvitation(db, input.token)
+    if (!invitation) return json({ error: 'Invalid or inactive invitation.' }, 404)
+    const guest = (await db.query(`SELECT name_km, name_en FROM wedding_guests WHERE id = $1`, [invitation.guest_id]))[0]
+    if (!guest) return json({ error: 'Guest not found.' }, 404)
+
+    const wish = request.method === 'DELETE' ? null : createGuestWish(guest.name_km || guest.name_en, input.message)
+    const updated = await db.query(
+      `UPDATE wedding_invitations SET wish = $2::jsonb WHERE id = $1 AND is_active RETURNING id`,
+      [invitation.id, wish ? JSON.stringify(wish) : null]
+    )
+    if (!updated.length) return json({ error: 'Invitation no longer active.' }, 404)
+    if (wish && !invitation.wish) await notifyGuestWish(wish)
+    return json({ wish })
   }
   if (operation === 'rsvp' && request.method === 'POST') {
     const input = await body(request)
@@ -573,9 +634,15 @@ async function handle(request: Request): Promise<Response> {
   }
   if (operation === 'admin-gallery-delete' && request.method === 'POST') {
     const input = await body(request)
-    await db.query(`DELETE FROM wedding_media WHERE id = $1`, [String(input.id || '')])
-    const storagePath = String(input.storagePath || '')
+    const photo = (await db.query(`DELETE FROM wedding_media WHERE id = $1 RETURNING data`, [String(input.id || '')]))[0]?.data as JsonRecord | undefined
+    const storagePath = String(photo?.storagePath || '')
     if (storagePath.startsWith('db:')) {
+      // A gallery photo can still be in use in either portrait frame.
+      const inUse = (await db.query(
+        `SELECT 1 FROM wedding_singletons WHERE key = 'settings' AND ($1 IN (data->>'groomPhotoUrl', data->>'bridePhotoUrl'))`,
+        [String(photo?.url || '')]
+      )).length > 0
+      if (inUse) return noContent()
       await db.query(`DELETE FROM wedding_uploads WHERE id = $1`, [storagePath.slice(3)])
     }
     return noContent()

@@ -23,5 +23,8 @@ export function useSaveAction() {
     }
   }, [])
 
-  return { saving, saved, error, run }
+  /** Hides the stale "saved" notice once the form is edited again. */
+  const clearSaved = useCallback(() => setSaved(false), [])
+
+  return { saving, saved, error, run, clearSaved }
 }

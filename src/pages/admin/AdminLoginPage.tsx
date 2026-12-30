@@ -60,7 +60,7 @@ export const AdminLoginPage: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-royal-gold/50 bg-royal-ivory px-3.5 py-2.5 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+                className="admin-field"
                 placeholder="admin@yourdomain.com"
               />
             </div>
@@ -74,7 +74,7 @@ export const AdminLoginPage: React.FC = () => {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-royal-gold/50 bg-royal-ivory px-3.5 py-2.5 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+                className="admin-field"
                 placeholder="••••••••"
               />
             </div>

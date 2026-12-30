@@ -7,10 +7,12 @@ import {
 } from './demoStore'
 import { apiRequest, isApiConfigured } from './backend'
 import { compressImageFile, validateUploadFile } from './imageCompression'
+import { createGuestWish } from './guestWishes'
 import { generateInvitationToken } from './utils'
 import type {
   GiftSettings,
   GuestType,
+  GuestWish,
   GuestWithInvitation,
   InvitationActivity,
   PublicInvitationPayload,
@@ -46,6 +48,32 @@ export async function trackInvitationEvent(
     method: 'POST',
     body: JSON.stringify({ token: token.trim(), eventType }),
   })
+}
+
+export async function saveGuestWish(token: string, message: string | null): Promise<GuestWish | null> {
+  if (!isApiConfigured) {
+    const state = loadDemoState()
+    const guest = state.guests.find((g) => g.invitation?.token.toLowerCase() === token.trim().toLowerCase())
+    if (!guest?.invitation?.isActive) throw new Error('Invalid or inactive invitation.')
+    const isNew = !guest.invitation.wish
+    if (message === null) delete guest.invitation.wish
+    else guest.invitation.wish = createGuestWish(guest.nameKm || guest.nameEn, message)
+    saveDemoContent(state)
+    if (import.meta.env.DEV && isNew && guest.invitation.wish) {
+      void fetch('/__demo/guest-wish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(guest.invitation.wish),
+        keepalive: true,
+      }).catch(() => console.warn('Local wedding wish alert unavailable.'))
+    }
+    return guest.invitation.wish ?? null
+  }
+  const result = await apiRequest<{ wish: GuestWish | null }>('guest-wish', {
+    method: message === null ? 'DELETE' : 'POST',
+    body: JSON.stringify({ token, message }),
+  })
+  return result.wish
 }
 
 export async function submitGuestRsvp(
@@ -226,11 +254,17 @@ async function save(operation: string, value: unknown): Promise<void> {
   await apiRequest<void>(operation, { method: 'POST', body: JSON.stringify(value) })
 }
 
+function saveDemoContent(state: ReturnType<typeof loadDemoState>) {
+  if (!saveDemoState(state)) {
+    throw new Error('Could not save to browser storage. Try smaller photos or free up space and try again.')
+  }
+}
+
 export async function saveWeddingSettings(settings: WeddingSettings): Promise<void> {
   if (!isApiConfigured) {
     const state = loadDemoState()
     state.settings = { ...settings, updatedAt: new Date().toISOString() }
-    saveDemoState(state)
+    saveDemoContent(state)
     return
   }
   await save('admin-settings', { settings })
@@ -240,7 +274,7 @@ export async function saveWeddingPrograms(programs: WeddingProgramItem[]): Promi
   if (!isApiConfigured) {
     const state = loadDemoState()
     state.programs = programs
-    saveDemoState(state)
+    saveDemoContent(state)
     return
   }
   await save('admin-programs', { programs })
@@ -250,7 +284,7 @@ export async function saveWeddingVenue(venue: WeddingVenue): Promise<void> {
   if (!isApiConfigured) {
     const state = loadDemoState()
     state.venue = { ...venue, updatedAt: new Date().toISOString() }
-    saveDemoState(state)
+    saveDemoContent(state)
     return
   }
   await save('admin-venue', { venue })
@@ -320,7 +354,7 @@ export async function addGalleryPhoto(
     const state = loadDemoState()
     const created = { ...item, id: `gal-${Date.now()}`, createdAt: new Date().toISOString() }
     state.gallery.push(created)
-    saveDemoState(state)
+    saveDemoContent(state)
     return created
   }
   return apiRequest<WeddingMediaItem>('admin-gallery-add', {
@@ -348,6 +382,6 @@ export async function deleteGalleryPhoto(item: WeddingMediaItem): Promise<void> 
   }
   await apiRequest<void>('admin-gallery-delete', {
     method: 'POST',
-    body: JSON.stringify({ id: item.id, storagePath: item.storagePath }),
+    body: JSON.stringify({ id: item.id }),
   })
 }

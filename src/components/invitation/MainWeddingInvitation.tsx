@@ -89,7 +89,7 @@ export const MainWeddingInvitation: React.FC<MainWeddingInvitationProps> = ({ pa
           <ProgramTimelineSection programs={payload.programs} />
           <VenueLocationSection venue={payload.venue} />
           <WeddingGiftSection gift={payload.gift} sectionEnabled={payload.settings.giftSectionEnabled} />
-          <ThankYouSection settings={payload.settings} />
+          <ThankYouSection payload={payload} />
         </div>
       </div>
     </motion.main>

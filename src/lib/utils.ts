@@ -48,6 +48,11 @@ export function getGuestTypeLabel(type: GuestType): { km: string; en: string } {
   }
 }
 
+export function toKhmerNumerals(input: number | string): string {
+  const khmerDigits = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩']
+  return String(input).replace(/\d/g, (digit) => khmerDigits[Number(digit)] ?? digit)
+}
+
 export function formatRelativeTime(isoDate: string | null): string {
   if (!isoDate) return '—'
   const date = new Date(isoDate)

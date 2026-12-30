@@ -1,8 +1,6 @@
 import React from 'react'
 import { Save } from 'lucide-react'
 
-const CONTROL_BASE = 'w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-royal-ink'
-
 interface FieldProps {
   label: React.ReactNode
   value: string | number
@@ -11,12 +9,10 @@ interface FieldProps {
   rows?: number
   type?: 'text' | 'url' | 'number'
   placeholder?: string
-  /** Use the Khmer body font for the label and value. */
-  khmer?: boolean
-  mono?: boolean
-  /** Smaller text for long URL values. */
-  compact?: boolean
   step?: string
+  min?: number
+  max?: number
+  required?: boolean
   className?: string
 }
 
@@ -27,21 +23,12 @@ export const Field: React.FC<FieldProps> = ({
   rows,
   type = 'text',
   placeholder,
-  khmer,
-  mono,
-  compact,
   step,
+  min,
+  max,
+  required,
   className,
 }) => {
-  const controlClass = [
-    CONTROL_BASE,
-    compact ? 'text-xs' : 'text-sm',
-    khmer && 'khmer-body',
-    mono && 'font-mono',
-  ]
-    .filter(Boolean)
-    .join(' ')
-
   return (
     <label className={`block ${className ?? ''}`}>
       <span className="mb-1 block text-xs font-medium text-royal-ink">{label}</span>
@@ -51,16 +38,19 @@ export const Field: React.FC<FieldProps> = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={controlClass}
+          className="admin-field"
         />
       ) : (
         <input
           type={type}
           step={step}
+          min={min}
+          max={max}
+          required={required}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={controlClass}
+          className="admin-field"
         />
       )}
     </label>
