@@ -278,14 +278,14 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Khmer/English name, phone, token..."
-            className="w-full rounded-lg border border-royal-gold/40 bg-royal-ivory pl-9 pr-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+            className="admin-field pl-9"
           />
         </div>
 
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | GuestType)}
-          className="rounded-lg border border-royal-gold/40 bg-royal-ivory px-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+          className="admin-field"
         >
           <option value="all">All Guest Types</option>
           <option value="individual">Individual (ភ្ញៀវកិត្តិយស)</option>
@@ -299,7 +299,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
           onChange={(e) =>
             setStatusFilter(e.target.value as 'all' | 'opened' | 'unopened' | 'disabled')
           }
-          className="rounded-lg border border-royal-gold/40 bg-royal-ivory px-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+          className="admin-field"
         >
           <option value="all">All Invitation Statuses</option>
           <option value="opened">Opened Invitations</option>
@@ -331,6 +331,12 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                     <p className="khmer-body font-semibold text-royal-ink">{guest.nameKm}</p>
                     {guest.nameEn && <p className="text-xs text-royal-muted">{guest.nameEn}</p>}
                     {guest.phone && <p className="text-[11px] text-royal-muted">{guest.phone}</p>}
+                    {inv?.wish && (
+                      <details className="mt-1 text-xs">
+                        <summary className="cursor-pointer text-royal-gold">Wedding wish</summary>
+                        <p className="khmer-body mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{inv.wish.message}</p>
+                      </details>
+                    )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     <span className="inline-flex rounded-full bg-royal-champagne/70 px-2.5 py-0.5 text-xs text-royal-ink border border-royal-gold/30">
@@ -515,7 +521,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                   value={nameKm}
                   onChange={(e) => setNameKm(e.target.value)}
                   placeholder="ឧ. លោក សុខ វិបុល ព្រមទាំងក្រុមគ្រួសារ"
-                  className="khmer-body w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+                  className="admin-field"
                 />
               </div>
 
@@ -528,7 +534,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                   value={nameEn}
                   onChange={(e) => setNameEn(e.target.value)}
                   placeholder="e.g. Mr. Sok Vibol & Family"
-                  className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+                  className="admin-field"
                 />
               </div>
 
@@ -540,7 +546,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                   <select
                     value={guestType}
                     onChange={(e) => setGuestType(e.target.value as GuestType)}
-                    className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
+                    className="admin-field"
                   >
                     <option value="individual">Individual</option>
                     <option value="couple">Couple</option>
@@ -559,7 +565,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                     max={50}
                     value={expectedPartySize}
                     onChange={(e) => setExpectedPartySize(Number(e.target.value))}
-                    className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
+                    className="admin-field"
                   />
                 </div>
               </div>
@@ -572,7 +578,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+855 12 ..."
-                    className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
+                    className="admin-field"
                   />
                 </div>
 
@@ -594,7 +600,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Table or VIP note..."
-                  className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
+                  className="admin-field"
                 />
               </div>
 
@@ -638,7 +644,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
               <select
                 value={bulkType}
                 onChange={(e) => setBulkType(e.target.value as GuestType)}
-                className="w-full rounded-lg border border-royal-gold/45 bg-royal-ivory px-3 py-2 text-sm text-royal-ink"
+                className="admin-field"
               >
                 <option value="individual">Default Type: Individual</option>
                 <option value="couple">Default Type: Couple</option>
@@ -652,7 +658,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                 value={bulkLines}
                 onChange={(e) => setBulkLines(e.target.value)}
                 placeholder={'លោក សុខ ដារ៉ា | Mr. Sok Dara\nក្រុមហ៊ុន ភ្នំពេញ | Phnom Penh Corp'}
-                className="khmer-body w-full rounded-lg border border-royal-gold/45 bg-royal-ivory p-3 text-sm text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
+                className="admin-field"
               />
 
               <div className="flex justify-end gap-2">

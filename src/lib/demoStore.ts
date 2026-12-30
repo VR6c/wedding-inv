@@ -3,7 +3,6 @@ import {
   DEFAULT_DEMO_GUESTS,
   DEFAULT_GALLERY_MEDIA,
   DEFAULT_GIFT_SETTINGS,
-  DEFAULT_PROGRAM_DATE_KM,
   DEFAULT_PROGRAMS,
   DEFAULT_VENUE,
   DEFAULT_WEDDING_SETTINGS,
@@ -83,11 +82,7 @@ export function loadDemoState(): DemoDatabaseState {
     const initial = getInitialState()
     return {
       settings: refreshDemoWeddingDefaults({ ...initial.settings, ...parsed.settings }),
-      programs: parsed.programs?.map((program) =>
-        program.dateKm === 'ថ្ងៃសៅរ៍ ទី១២ ខែធ្នូ ឆ្នាំ២០២៦'
-          ? { ...program, dateKm: DEFAULT_PROGRAM_DATE_KM }
-          : program
-      ) ?? initial.programs,
+      programs: parsed.programs ?? initial.programs,
       gallery: parsed.gallery ?? initial.gallery,
       venue: { ...initial.venue, ...parsed.venue },
       gift: { ...initial.gift, ...parsed.gift },
@@ -99,11 +94,12 @@ export function loadDemoState(): DemoDatabaseState {
   }
 }
 
-export function saveDemoState(state: DemoDatabaseState): void {
+export function saveDemoState(state: DemoDatabaseState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    return true
   } catch {
-    // Ignore quota errors in demo mode
+    return false
   }
 }
 
@@ -140,6 +136,10 @@ export function getDemoPublicInvitationPayload(token: string): PublicInvitationP
 
   return {
     status: 'valid',
+    otherWishes: state.guests.flatMap(({ invitation }) =>
+      invitation?.isActive && invitation !== matchedGuest.invitation && invitation.wish
+        ? [invitation.wish] : []
+    ).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     guest: {
       nameKm: matchedGuest.nameKm,
       nameEn: matchedGuest.nameEn,
@@ -148,6 +148,7 @@ export function getDemoPublicInvitationPayload(token: string): PublicInvitationP
     },
     invitation: {
       token: matchedGuest.invitation.token,
+      wish: matchedGuest.invitation.wish,
       openedAt: matchedGuest.invitation.openedAt,
       rsvpStatus: matchedGuest.invitation.rsvpStatus,
       rsvpGuestsCount: matchedGuest.invitation.rsvpGuestsCount,

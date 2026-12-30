@@ -21,6 +21,8 @@ import {
   DEFAULT_VENUE,
   DEFAULT_WEDDING_SETTINGS,
 } from '../src/data/defaultWeddingData'
+import { createGuestWish } from '../src/lib/guestWishes'
+import { notifyGuestWish } from './_telegram'
 
 const SESSION_COOKIE = 'wedding_admin_session'
 const SESSION_SECONDS = 60 * 60 * 12
@@ -243,8 +245,13 @@ async function publicPayload(db: WeddingDb, rawToken: string): Promise<JsonRecor
   if (!invitation.isActive) return { status: 'disabled', ...common }
   const guest = await db.collection('guests').findOne({ id: invitation.guestId })
   if (!guest) return { status: 'not_found', ...common }
+  const otherWishes = await db.collection('invitations').find(
+    { _id: { $ne: invitation._id }, isActive: true, 'wish.message': { $exists: true } },
+    { projection: { _id: 0, wish: 1 } }
+  ).sort({ 'wish.updatedAt': -1 }).toArray()
   return {
     status: 'valid',
+    otherWishes: otherWishes.map((item) => item.wish),
     guest: {
       nameKm: guest.nameKm,
       nameEn: guest.nameEn,
@@ -253,6 +260,7 @@ async function publicPayload(db: WeddingDb, rawToken: string): Promise<JsonRecor
     },
     invitation: {
       token: invitation.token,
+      wish: invitation.wish,
       openedAt: invitation.openedAt ?? null,
       rsvpStatus: invitation.rsvpStatus,
       rsvpGuestsCount: invitation.rsvpGuestsCount ?? null,
@@ -340,6 +348,24 @@ async function handle(request: Request): Promise<Response> {
       createdAt: now,
     })
     return noContent()
+  }
+  if (operation === 'guest-wish' && (request.method === 'POST' || request.method === 'DELETE')) {
+    const input = await body(request)
+    const active = { tokenUpper: String(input.token || '').trim().toUpperCase(), isActive: true }
+    const invitation = await db.collection('invitations').findOne(active)
+    if (!invitation) return json({ error: 'Invalid or inactive invitation.' }, 404)
+    const guest = await db.collection('guests').findOne({ id: invitation.guestId })
+    if (!guest) return json({ error: 'Guest not found.' }, 404)
+
+    const wish = request.method === 'DELETE' ? null : createGuestWish(guest.nameKm || guest.nameEn, input.message)
+    const previous = await db.collection('invitations').findOneAndUpdate(
+      { ...active, _id: invitation._id },
+      wish ? { $set: { wish } } : { $unset: { wish: '' } },
+      { returnDocument: 'before', projection: { 'wish.message': 1 } }
+    )
+    if (!previous) return json({ error: 'Invitation no longer active.' }, 404)
+    if (wish && !previous.wish) await notifyGuestWish(wish)
+    return json({ wish })
   }
   if (operation === 'rsvp' && request.method === 'POST') {
     const input = await body(request)
@@ -587,9 +613,15 @@ async function handle(request: Request): Promise<Response> {
   }
   if (operation === 'admin-gallery-delete' && request.method === 'POST') {
     const input = await body(request)
-    await db.collection('media').deleteOne({ id: String(input.id || '') })
-    const storagePath = String(input.storagePath || '')
+    const photo = await db.collection('media').findOneAndDelete({ id: String(input.id || '') })
+    const storagePath = String(photo?.storagePath || '')
     if (storagePath.startsWith('gridfs:') && ObjectId.isValid(storagePath.slice(7))) {
+      // A gallery photo can still be in use in either portrait frame.
+      const inUse = await db.collection('settings').findOne({
+        _id: 'singleton',
+        $or: [{ groomPhotoUrl: photo?.url }, { bridePhotoUrl: photo?.url }],
+      }, { projection: { _id: 1 } })
+      if (inUse) return noContent()
       try {
         await new GridFSBucket(db as Db, { bucketName: 'wedding_uploads' }).delete(new ObjectId(storagePath.slice(7)))
       } catch {

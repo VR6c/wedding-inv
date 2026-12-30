@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { Phone } from 'lucide-react'
 import { KbachDivider } from '../../cultural/KbachOrnament'
-import type { WeddingSettings } from '../../../types/wedding'
+import type { PublicInvitationPayload } from '../../../types/wedding'
+import { GuestWishes } from './GuestWishes'
 
 interface ThankYouSectionProps {
-  settings: WeddingSettings
+  payload: PublicInvitationPayload
 }
 
 const contactIconClass = 'royal-gold-action inline-flex size-12 items-center justify-center rounded-full transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal-ink'
@@ -25,7 +26,8 @@ function MessengerIcon() {
   )
 }
 
-export const ThankYouSection: React.FC<ThankYouSectionProps> = ({ settings }) => {
+export const ThankYouSection: React.FC<ThankYouSectionProps> = ({ payload }) => {
+  const { settings, guest, invitation, otherWishes } = payload
   const [phoneVisible, setPhoneVisible] = useState(false)
 
   return (
@@ -51,6 +53,15 @@ export const ThankYouSection: React.FC<ThankYouSectionProps> = ({ settings }) =>
         <p className="khmer-body sunset-gold-copy mx-auto mt-5 max-w-2xl text-base leading-[2]">
           {settings.blessingMessageKm}
         </p>
+        {guest && invitation && (
+          <GuestWishes
+            key={invitation.token}
+            token={invitation.token}
+            author={guest.nameKm || guest.nameEn}
+            initialWish={invitation.wish}
+            otherWishes={otherWishes ?? []}
+          />
+        )}
       </div>
 
       <p className="khmer-heading sunset-gold-heading invitation-gold-lettering mt-9 text-base sm:text-lg" data-invitation-reveal="">

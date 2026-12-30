@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { Loader2, Trash2, Upload } from 'lucide-react'
 import { uploadWeddingMediaFile } from '../../lib/weddingApi'
+import type { WeddingMediaItem } from '../../types/wedding'
 
 interface MediaUploadFieldProps {
   label: string
@@ -9,6 +10,8 @@ interface MediaUploadFieldProps {
   value: string
   onChange: (url: string, meta?: { storagePath: string; width?: number; height?: number }) => void
   helperText?: string
+  gallery?: WeddingMediaItem[]
+  onUploadingChange?: (uploading: boolean) => void
 }
 
 export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
@@ -18,6 +21,8 @@ export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
   value,
   onChange,
   helperText,
+  gallery,
+  onUploadingChange,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -33,6 +38,7 @@ export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
     const file = e.target.files?.[0]
     if (!file) return
     setUploading(true)
+    onUploadingChange?.(true)
     setError(null)
     try {
       const uploaded = await uploadWeddingMediaFile(file, kind, folder)
@@ -45,18 +51,20 @@ export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
       setError(err instanceof Error ? err.message : 'Upload failed.')
     } finally {
       setUploading(false)
+      onUploadingChange?.(false)
       if (inputRef.current) inputRef.current.value = ''
     }
   }
 
   return (
-    <div className="rounded-xl border border-royal-gold/40 bg-royal-ivory/70 p-4">
+    <div role="group" aria-label={label} className="min-w-0 rounded-xl border border-royal-gold/40 bg-royal-ivory/70 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span className="text-sm font-semibold text-royal-ink">{label}</span>
         <div className="flex items-center gap-2">
           <input
             ref={inputRef}
             type="file"
+            aria-label={label}
             accept={acceptMap[kind]}
             onChange={handleFileChange}
             className="hidden"
@@ -78,6 +86,7 @@ export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
           {value && (
             <button
               type="button"
+              disabled={uploading}
               onClick={() => onChange('')}
               className="inline-flex items-center gap-1 rounded-lg border border-royal-gold/55 bg-royal-champagne px-2.5 py-1.5 text-xs text-royal-ink hover:bg-royal-button transition"
             >
@@ -94,7 +103,7 @@ export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
         <img
           src={value}
           alt={label}
-          className="h-36 w-auto rounded-lg border border-royal-gold/40 object-cover bg-royal-ivory"
+          className={`h-36 rounded-lg border border-royal-gold/40 object-cover bg-royal-ivory ${gallery ? 'aspect-[874/1233] mx-auto' : 'w-auto'}`}
         />
       )}
 
@@ -111,15 +120,40 @@ export const MediaUploadField: React.FC<MediaUploadFieldProps> = ({
         <audio src={value} controls className="w-full mt-2" />
       )}
 
-      <input
-        type="url"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={`Or paste direct ${kind} URL...`}
-        className="mt-3 w-full rounded-lg border border-royal-gold/40 bg-royal-ivory px-3 py-1.5 text-xs text-royal-ink focus:outline-none focus:ring-1 focus:ring-royal-gold"
-      />
+      {gallery ? (
+        gallery.length > 0 && (
+          <details className="mt-3 text-xs text-royal-ink">
+            <summary className="cursor-pointer">Choose from Photo Gallery</summary>
+            <div className="mt-2 grid max-h-52 grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-2 overflow-y-auto p-1">
+              {gallery.map((photo) => (
+                <button
+                  key={photo.id}
+                  type="button"
+                  disabled={uploading}
+                  aria-pressed={value === photo.url}
+                  onClick={() => {
+                    setError(null)
+                    onChange(photo.url)
+                  }}
+                  className="overflow-hidden rounded-lg aria-pressed:ring-2 aria-pressed:ring-royal-gold"
+                >
+                  <img src={photo.url} alt={photo.title || 'Gallery photo'} loading="lazy" className="aspect-square w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </details>
+        )
+      ) : (
+        <input
+          type="url"
+          value={value.startsWith('/api?') || value.startsWith('data:') ? '' : value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={`Or paste direct ${kind} URL...`}
+          className="admin-field mt-3"
+        />
+      )}
 
-      {error && <p className="mt-2 text-xs text-royal-ink">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-royal-ink">{error}</p>}
     </div>
   )
 }

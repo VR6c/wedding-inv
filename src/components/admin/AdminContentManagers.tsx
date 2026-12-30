@@ -1,6 +1,10 @@
 import React, { useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, Loader2, Plus, Save, Trash2, Upload } from 'lucide-react'
 import { MediaUploadField } from './MediaUploadField'
+import { PROGRAM_CEREMONIES, ProgramIcon } from '../ProgramIcon'
+import { VenueMapPreview } from '../VenueMapPreview'
+import { getVenueMap } from '../../lib/venueMap'
+import { programDateInput, programDateKm, programTimeInput, programTimeKm } from '../../lib/programDateTime'
 import {
   addGalleryPhoto,
   deleteGalleryPhoto,
@@ -43,39 +47,48 @@ const PARENT_NAME_FIELDS = [
 
 export const WeddingInfoEditor: React.FC<{
   settings: WeddingSettings
+  gallery: WeddingMediaItem[]
   onRefresh: () => Promise<void>
-}> = ({ settings, onRefresh }) => {
+}> = ({ settings, gallery, onRefresh }) => {
   const [form, setForm] = useState<WeddingSettings>(settings)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [uploads, setUploads] = useState(0)
+  const photos = gallery.filter((photo) => photo.url && !photo.url.startsWith('data:image/svg+xml'))
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (uploads || saving) return
     setSaving(true)
     setSaved(false)
+    setError('')
     try {
       await saveWeddingSettings(form)
       await onRefresh()
       setSaved(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save wedding information.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-6 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
+    <form onSubmit={handleSave} onChange={() => setSaved(false)} className="space-y-6 rounded-xl royal-gold-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-royal-ink">Wedding Information &amp; Couple Portraits</h2>
         <button
           type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium transition"
+          disabled={saving || uploads > 0}
+          className="inline-flex items-center gap-2 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium transition disabled:opacity-60"
         >
           <Save className="w-4 h-4 text-royal-ink" />
-          <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+          <span>{saving ? 'Saving...' : uploads ? 'Uploading...' : 'Save Changes'}</span>
         </button>
       </div>
 
+      {error && <p role="alert" className="text-sm text-royal-ink">{error}</p>}
       {saved && (
         <p className="rounded-lg bg-royal-ivory border border-royal-gold/55 px-3 py-2 text-xs text-royal-ink">
           Wedding information updated successfully.
@@ -89,7 +102,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.groomNameKm}
             onChange={(e) => setForm({ ...form, groomNameKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -98,7 +111,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.groomNameEn}
             onChange={(e) => setForm({ ...form, groomNameEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -107,7 +120,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.brideNameKm}
             onChange={(e) => setForm({ ...form, brideNameKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -116,7 +129,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.brideNameEn}
             onChange={(e) => setForm({ ...form, brideNameEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         {PARENT_NAME_FIELDS.map(({ legend, fields }) => (
@@ -130,7 +143,7 @@ export const WeddingInfoEditor: React.FC<{
                   name={name}
                   value={form[name] ?? ''}
                   onChange={(e) => setForm({ ...form, [name]: e.target.value })}
-                  className="khmer-body mt-1 w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+                  className="admin-field mt-1"
                 />
               </label>
             ))}
@@ -142,7 +155,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.weddingDateDisplayKm}
             onChange={(e) => setForm({ ...form, weddingDateDisplayKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -151,7 +164,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.weddingDateDisplayEn}
             onChange={(e) => setForm({ ...form, weddingDateDisplayEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div className="md:col-span-2">
@@ -162,7 +175,7 @@ export const WeddingInfoEditor: React.FC<{
             type="text"
             value={form.eventDatetime}
             onChange={(e) => setForm({ ...form, eventDatetime: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm font-mono text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
@@ -174,7 +187,7 @@ export const WeddingInfoEditor: React.FC<{
             rows={3}
             value={form.invitationMessageKm}
             onChange={(e) => setForm({ ...form, invitationMessageKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -183,7 +196,7 @@ export const WeddingInfoEditor: React.FC<{
             rows={2}
             value={form.invitationMessageEn}
             onChange={(e) => setForm({ ...form, invitationMessageEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -192,7 +205,7 @@ export const WeddingInfoEditor: React.FC<{
             rows={3}
             value={form.thankYouMessageKm}
             onChange={(e) => setForm({ ...form, thankYouMessageKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -203,27 +216,33 @@ export const WeddingInfoEditor: React.FC<{
             rows={3}
             value={form.blessingMessageKm}
             onChange={(e) => setForm({ ...form, blessingMessageKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <MediaUploadField
-          label="Groom Portrait Photo"
-          kind="image"
-          folder="profiles"
-          value={form.groomPhotoUrl}
-          onChange={(url) => setForm({ ...form, groomPhotoUrl: url })}
-        />
-        <MediaUploadField
-          label="Bride Portrait Photo"
-          kind="image"
-          folder="profiles"
-          value={form.bridePhotoUrl}
-          onChange={(url) => setForm({ ...form, bridePhotoUrl: url })}
-        />
-      </div>
+      <fieldset disabled={saving} className="min-w-0 space-y-3">
+        <legend className="text-xs text-royal-muted">
+          Upload a portrait{photos.length > 0 && ' or choose a gallery photo'} for each frame, then select Save Changes.
+        </legend>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {(['groomPhotoUrl', 'bridePhotoUrl'] as const).map((field) => (
+            <MediaUploadField
+              key={field}
+              label={field === 'groomPhotoUrl' ? 'Groom Portrait Photo' : 'Bride Portrait Photo'}
+              kind="image"
+              folder="profiles"
+              gallery={photos}
+              value={form[field]}
+              onUploadingChange={(busy) => setUploads((count) => count + (busy ? 1 : -1))}
+              onChange={(url) => {
+                setSaved(false)
+                setForm((current) => ({ ...current, [field]: url }))
+              }}
+            />
+          ))}
+        </div>
+      </fieldset>
     </form>
   )
 }
@@ -344,7 +363,7 @@ export const GalleryManager: React.FC<{
                 setItems(next)
               }}
               placeholder="Caption (Khmer or English)..."
-              className="khmer-body w-full rounded-lg border border-royal-gold/35 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
+              className="admin-field"
             />
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1">
@@ -389,21 +408,28 @@ export const GalleryManager: React.FC<{
 // ---------------------------------------------------------------------------
 export const WeddingProgramEditor: React.FC<{
   programs: WeddingProgramItem[]
+  weddingDate: string
   onRefresh: () => Promise<void>
-}> = ({ programs, onRefresh }) => {
+}> = ({ programs, weddingDate, onRefresh }) => {
   const [items, setItems] = useState<WeddingProgramItem[]>(programs)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+
+  const updateItem = (idx: number, changes: Partial<WeddingProgramItem>) => {
+    setItems((current) => current.map((item, i) => i === idx ? { ...item, ...changes } : item))
+    setSaved(false)
+  }
 
   const handleAdd = () => {
+    setSaved(false)
     setItems([
       ...items,
       {
         id: `prog-${Date.now()}`,
-        titleKm: 'កម្មវិធីថ្មី',
+        titleKm: PROGRAM_CEREMONIES.guests.titleKm,
         timeKm: '០៩:០០ ព្រឹក',
-        locationKm: 'សាលពិធី Grand Ballroom',
-        dateKm: 'ថ្ងៃសៅរ៍ ទី១២ ខែធ្នូ ឆ្នាំ២០២៦',
+        dateKm: items[items.length - 1]?.dateKm || programDateKm(weddingDate),
         iconKey: 'guests',
         sortOrder: items.length + 1,
         isVisible: true,
@@ -411,31 +437,41 @@ export const WeddingProgramEditor: React.FC<{
     ])
   }
 
-  const handleSave = async () => {
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault()
     setSaving(true)
     setSaved(false)
-    await saveWeddingPrograms(items)
-    await onRefresh()
-    setSaving(false)
-    setSaved(true)
+    setError('')
+    try {
+      await saveWeddingPrograms(items)
+      await onRefresh()
+      setSaved(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the wedding program.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <div className="space-y-4 rounded-xl royal-gold-panel p-5">
+    <form onSubmit={handleSave} className="space-y-4 rounded-xl royal-gold-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-royal-ink">Wedding Program Timeline</h2>
+        <div>
+          <h2 className="text-lg font-semibold text-royal-ink">Wedding Program Timeline</h2>
+          <p className="text-xs text-royal-muted">All times are in Cambodia time (UTC+7).</p>
+        </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={saving}
             onClick={handleAdd}
             className="inline-flex items-center gap-1 rounded-lg border border-royal-gold/50 px-3 py-2 text-xs font-medium text-royal-ink"
           >
             <Plus className="w-4 h-4" /> Add Item
           </button>
           <button
-            type="button"
+            type="submit"
             disabled={saving}
-            onClick={handleSave}
             className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-4 py-2 text-xs font-medium"
           >
             <Save className="w-4 h-4 text-royal-ink" />
@@ -444,73 +480,93 @@ export const WeddingProgramEditor: React.FC<{
         </div>
       </div>
 
-      {saved && <p className="text-xs text-royal-ink">Wedding program saved.</p>}
+      {error && <p role="alert" className="text-xs text-royal-ink">{error}</p>}
+      {saved && <p role="status" className="text-xs text-royal-ink">Wedding program saved.</p>}
 
       <div className="space-y-3">
         {items.map((item, idx) => (
-          <div key={item.id} className="grid grid-cols-1 md:grid-cols-12 gap-2.5 rounded-xl border border-royal-gold/35 bg-royal-ivory/60 p-3">
-            <input
-              type="text"
-              value={item.titleKm}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], titleKm: e.target.value }
-                setItems(next)
-              }}
-              placeholder="Title (Khmer)"
-              className="khmer-body md:col-span-4 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
-            />
-            <input
-              type="text"
-              value={item.timeKm}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], timeKm: e.target.value }
-                setItems(next)
-              }}
-              placeholder="Time (Khmer)"
-              className="khmer-body md:col-span-2 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
-            />
-            <input
-              type="text"
-              value={item.locationKm}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], locationKm: e.target.value }
-                setItems(next)
-              }}
-              placeholder="Location"
-              className="khmer-body md:col-span-3 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 text-xs text-royal-ink"
-            />
-            <select
-              value={item.iconKey}
-              onChange={(e) => {
-                const next = [...items]
-                next[idx] = { ...next[idx], iconKey: e.target.value as WeddingProgramItem['iconKey'] }
-                setItems(next)
-              }}
-              className="md:col-span-2 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2 py-1.5 text-xs text-royal-ink"
-            >
-              <option value="guests">Guests</option>
-              <option value="blessings">Hair Cutting</option>
-              <option value="ritual">Popil Ritual</option>
-              <option value="lunch">Lunch</option>
-              <option value="banquet">Dinner Banquet</option>
-              <option value="cake">Dance &amp; Cake</option>
-            </select>
-            <div className="md:col-span-1 flex items-center justify-end gap-1">
+          <fieldset
+            key={item.id}
+            disabled={saving}
+            aria-label={item.titleKm || `Program item ${idx + 1}`}
+            className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-royal-gold/35 bg-royal-ivory/60 p-3 text-xs text-royal-muted sm:grid-cols-12"
+          >
+            <div className="flex min-w-0 items-end gap-2 sm:col-span-12">
+              <label className="min-w-0 flex-1">
+                Title (Khmer)
+                <input type="text" className="admin-field mt-1" value={item.titleKm}
+                  onChange={(e) => updateItem(idx, { titleKm: e.target.value })} />
+              </label>
               <button
                 type="button"
-                onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                className="rounded p-1.5 text-royal-ink hover:bg-royal-champagne"
+                aria-label={`Remove program item ${idx + 1}`}
+                onClick={() => {
+                  setItems(items.filter((_, i) => i !== idx))
+                  setSaved(false)
+                }}
+                className="rounded p-2.5 text-royal-ink hover:bg-royal-champagne"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
-          </div>
+            <label className="min-w-0 sm:col-span-12 xl:col-span-6">
+              Icon
+              <span className="mt-1 flex items-center gap-2">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full border border-royal-gold/60 bg-royal-champagne text-royal-ink [&>svg]:size-5">
+                  <ProgramIcon iconKey={item.iconKey} />
+                </span>
+                {/* Keep the native picker while allowing long Khmer names to wrap. */}
+                <span className="admin-field relative flex items-center justify-between gap-2 focus-within:ring-1 focus-within:ring-royal-gold">
+                  <span lang="km" aria-hidden="true" className="min-w-0 break-words">
+                    {PROGRAM_CEREMONIES[item.iconKey]?.titleKm}
+                  </span>
+                  <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+                  <select
+                    className="admin-field absolute inset-0 h-full cursor-pointer opacity-0"
+                    value={item.iconKey}
+                    onChange={(e) => {
+                      const iconKey = e.target.value as WeddingProgramItem['iconKey']
+                      const usePreset = !item.titleKm.trim() || item.titleKm === PROGRAM_CEREMONIES[item.iconKey]?.titleKm
+                      updateItem(idx, {
+                        iconKey,
+                        titleKm: usePreset ? PROGRAM_CEREMONIES[iconKey].titleKm : item.titleKm,
+                      })
+                    }}
+                  >
+                    {Object.entries(PROGRAM_CEREMONIES).map(([key, ceremony]) => (
+                      <option lang="km" key={key} value={key}>{ceremony.titleKm}</option>
+                    ))}
+                  </select>
+                </span>
+              </span>
+            </label>
+            <label className="min-w-0 sm:col-span-6 xl:col-span-3">
+              Date
+              <input
+                type="date"
+                max="9999-12-31"
+                required={!item.dateKm}
+                value={programDateInput(item.dateKm)}
+                onChange={(e) => updateItem(idx, { dateKm: programDateKm(e.target.value) })}
+                className="admin-field mt-1 [color-scheme:dark]"
+              />
+              <span lang="km" aria-hidden="true" className="khmer-body mt-1 block">{item.dateKm}</span>
+            </label>
+            <label className="min-w-0 sm:col-span-6 xl:col-span-3">
+              Time
+              <input
+                type="time"
+                required={!item.timeKm}
+                value={programTimeInput(item.timeKm)}
+                onChange={(e) => updateItem(idx, { timeKm: programTimeKm(e.target.value) })}
+                className="admin-field mt-1 [color-scheme:dark]"
+              />
+              <span lang="km" aria-hidden="true" className="khmer-body mt-1 block">{item.timeKm}</span>
+            </label>
+          </fieldset>
         ))}
       </div>
-    </div>
+    </form>
   )
 }
 
@@ -522,22 +578,30 @@ export const VenueEditor: React.FC<{
   onRefresh: () => Promise<void>
 }> = ({ venue, onRefresh }) => {
   const [form, setForm] = useState<WeddingVenue>(venue)
+  const map = getVenueMap(form)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
     setSaved(false)
-    await saveWeddingVenue(form)
-    await onRefresh()
-    setSaving(false)
-    setSaved(true)
+    setError('')
+    try {
+      await saveWeddingVenue(form)
+      await onRefresh()
+      setSaved(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the venue.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-4 rounded-xl royal-gold-panel p-5">
-      <div className="flex items-center justify-between">
+    <form onSubmit={handleSave} onChange={() => setSaved(false)} className="space-y-4 rounded-xl royal-gold-panel p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-royal-ink">Wedding Venue &amp; Google Maps</h2>
         <button
           type="submit"
@@ -549,6 +613,7 @@ export const VenueEditor: React.FC<{
         </button>
       </div>
 
+      {error && <p role="alert" className="text-sm text-royal-ink">{error}</p>}
       {saved && <p className="text-xs text-royal-ink">Venue information saved.</p>}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -558,7 +623,7 @@ export const VenueEditor: React.FC<{
             type="text"
             value={form.nameKm}
             onChange={(e) => setForm({ ...form, nameKm: e.target.value })}
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -567,7 +632,7 @@ export const VenueEditor: React.FC<{
             type="text"
             value={form.nameEn}
             onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -576,7 +641,7 @@ export const VenueEditor: React.FC<{
             type="text"
             value={form.hallName}
             onChange={(e) => setForm({ ...form, hallName: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
@@ -589,7 +654,7 @@ export const VenueEditor: React.FC<{
             value={form.addressKm}
             onChange={(e) => setForm({ ...form, addressKm: e.target.value })}
             placeholder="បញ្ចូលអាសយដ្ឋានពិតប្រាកដ..."
-            className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -599,7 +664,7 @@ export const VenueEditor: React.FC<{
             value={form.addressEn}
             onChange={(e) => setForm({ ...form, addressEn: e.target.value })}
             placeholder="Enter exact street address..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
@@ -610,10 +675,13 @@ export const VenueEditor: React.FC<{
           <input
             type="number"
             step="any"
+            min={-90}
+            max={90}
+            required={form.longitude !== null}
             value={form.latitude ?? ''}
             onChange={(e) => setForm({ ...form, latitude: e.target.value ? Number(e.target.value) : null })}
             placeholder="e.g. 11.56..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -621,10 +689,13 @@ export const VenueEditor: React.FC<{
           <input
             type="number"
             step="any"
+            min={-180}
+            max={180}
+            required={form.latitude !== null}
             value={form.longitude ?? ''}
             onChange={(e) => setForm({ ...form, longitude: e.target.value ? Number(e.target.value) : null })}
             placeholder="e.g. 104.93..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
@@ -637,7 +708,7 @@ export const VenueEditor: React.FC<{
             value={form.googleMapsUrl}
             onChange={(e) => setForm({ ...form, googleMapsUrl: e.target.value })}
             placeholder="https://maps.google.com/..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-xs text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -647,7 +718,7 @@ export const VenueEditor: React.FC<{
             value={form.directionsUrl}
             onChange={(e) => setForm({ ...form, directionsUrl: e.target.value })}
             placeholder="https://www.google.com/maps/dir/..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-xs text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -657,18 +728,24 @@ export const VenueEditor: React.FC<{
             value={form.googleMapsEmbedUrl}
             onChange={(e) => setForm({ ...form, googleMapsEmbedUrl: e.target.value })}
             placeholder="https://www.google.com/maps/embed?pb=..."
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-xs text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
 
-      <MediaUploadField
-        label="Venue Photograph"
-        kind="image"
-        folder="venue"
-        value={form.venuePhotoUrl}
-        onChange={(url) => setForm({ ...form, venuePhotoUrl: url })}
-      />
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold text-royal-ink">Map preview</h3>
+        <p className="text-xs text-royal-muted">
+          {map.needsPin
+            ? 'This link does not include a pin. Enter latitude and longitude to preview the exact location.'
+            : 'The map uses coordinates, a Maps link, or the venue name and address. An embed URL overrides the preview.'}
+        </p>
+        {map.preview && (
+          <div className="aspect-[4/3] min-h-72 w-full max-w-[39rem] overflow-hidden rounded-xl border border-royal-gold/40">
+            <VenueMapPreview src={map.preview} />
+          </div>
+        )}
+      </div>
     </form>
   )
 }
@@ -742,7 +819,7 @@ export const GiftEditor: React.FC<{
           rows={2}
           value={form.messageKm}
           onChange={(e) => setForm({ ...form, messageKm: e.target.value })}
-          className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+          className="admin-field"
         />
       </div>
 
@@ -754,7 +831,7 @@ export const GiftEditor: React.FC<{
             value={form.bankName}
             onChange={(e) => setForm({ ...form, bankName: e.target.value })}
             placeholder="e.g. ABA Bank / ACLEDA Bank"
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -763,7 +840,7 @@ export const GiftEditor: React.FC<{
             type="text"
             value={form.accountHolderName}
             onChange={(e) => setForm({ ...form, accountHolderName: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+            className="admin-field"
           />
         </div>
         <div>
@@ -772,7 +849,7 @@ export const GiftEditor: React.FC<{
             type="text"
             value={form.accountNumber}
             onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
-            className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm font-mono text-royal-ink"
+            className="admin-field"
           />
         </div>
       </div>
@@ -842,7 +919,7 @@ export const MusicEditor: React.FC<{
           type="text"
           value={musicTitle}
           onChange={(e) => setMusicTitle(e.target.value)}
-          className="w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+          className="admin-field"
         />
       </div>
 
@@ -901,7 +978,7 @@ export const WebsiteSettingsEditor: React.FC<{
           type="text"
           value={siteTitle}
           onChange={(e) => setSiteTitle(e.target.value)}
-          className="khmer-body w-full rounded-lg border border-royal-gold/45 px-3 py-2 text-sm text-royal-ink"
+          className="admin-field"
         />
       </div>
 

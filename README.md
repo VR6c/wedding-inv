@@ -70,9 +70,15 @@ MONGODB_DB_NAME=khmer_wedding
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=a-long-unique-password
 SESSION_SECRET=at-least-32-random-characters
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 ```
 
 Only `VITE_MONGODB_API_URL` is browser-visible. Never prefix the database URI, admin password, or session secret with `VITE_`.
+
+For optional Telegram alerts, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the server environment. Start the bot in the destination chat first. Keep both values out of browser code and Git. A new wish sends the guest's display name and message after saving. Edits and deletions do not send alerts. Delivery failures leave the wish saved.
+
+For local testing, put the same two values in `.env.local` and restart `npm run dev`. Local demo alerts work on localhost. A deployed site needs the MongoDB API and the two Telegram variables configured in Vercel.
 
 ### 4. Deploy to Vercel
 1. Push this repository to GitHub/GitLab/Bitbucket.

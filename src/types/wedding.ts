@@ -44,6 +44,12 @@ export interface GuestRecord {
   updatedAt?: string
 }
 
+export interface GuestWish {
+  author: string
+  message: string
+  updatedAt: string
+}
+
 export interface InvitationRecord {
   id: string
   guestId: string
@@ -55,6 +61,7 @@ export interface InvitationRecord {
   rsvpGuestsCount: number | null
   rsvpNote: string | null
   rsvpAt: string | null
+  wish?: GuestWish
   createdAt: string
 }
 
@@ -89,9 +96,10 @@ export interface WeddingProgramItem {
   id: string
   titleKm: string
   timeKm: string
-  locationKm: string
   dateKm: string
-  iconKey: 'guests' | 'blessings' | 'ritual' | 'lunch' | 'banquet' | 'cake'
+  iconKey:
+    | 'krongPali' | 'chanting' | 'betel' | 'banquet' | 'guests' | 'breakfast'
+    | 'rings' | 'blessings' | 'ritual' | 'lunch' | 'dancing' | 'cake'
   sortOrder: number
   isVisible: boolean
 }
@@ -126,6 +134,7 @@ export interface GiftSettings {
 
 export interface PublicInvitationPayload {
   status: 'valid' | 'disabled' | 'not_found'
+  otherWishes?: GuestWish[]
   guest?: {
     nameKm: string
     nameEn: string
@@ -134,6 +143,7 @@ export interface PublicInvitationPayload {
   }
   invitation?: {
     token: string
+    wish?: GuestWish
     openedAt: string | null
     rsvpStatus: RsvpStatus
     rsvpGuestsCount: number | null

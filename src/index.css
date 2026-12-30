@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .admin-field {
+    @apply w-full min-w-0 rounded-lg border border-royal-gold/40 bg-royal-ivory px-2.5 py-1.5 font-khmer-body text-xs font-normal text-royal-ink placeholder:text-royal-muted/75 focus:outline-none focus:ring-1 focus:ring-royal-gold;
+    min-height: calc(1.85em + 0.75rem + 2px);
+    line-height: 1.85;
+  }
+}
+
 /* Khmer OS Muol Light © 2007 Danh Hong, LGPL-2.1-or-later. */
 @font-face {
   font-family: 'Khmer OS Muol Light';
@@ -412,7 +420,8 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   overflow-wrap: anywhere;
 }
 
-.invitation-cover-guest-khmer {
+.invitation-cover-guest-khmer,
+.guest-wish-author {
   font-family: 'Khmer OS Muol Light', 'Moulpali', 'Moul', serif;
 }
 

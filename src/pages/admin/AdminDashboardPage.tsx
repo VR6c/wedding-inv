@@ -211,7 +211,7 @@ export const AdminDashboardPage: React.FC = () => {
       </aside>
 
       {/* Main Content */}
-      <main ref={mainRef} tabIndex={0} className="mx-auto min-h-0 w-full min-w-0 max-w-7xl flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+      <main ref={mainRef} tabIndex={0} className="relative mx-auto min-h-0 w-full min-w-0 max-w-7xl flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
         {error && (
           <div className="mb-4 rounded-lg border border-royal-gold/55 bg-royal-champagne px-4 py-3 text-xs text-royal-ink">
             {error}
@@ -292,13 +292,13 @@ export const AdminDashboardPage: React.FC = () => {
           <GuestsManager guests={snapshot.guests} onRefresh={loadSnapshot} />
         )}
         {activeTab === 'wedding-info' && (
-          <WeddingInfoEditor settings={snapshot.settings} onRefresh={loadSnapshot} />
+          <WeddingInfoEditor settings={snapshot.settings} gallery={snapshot.gallery} onRefresh={loadSnapshot} />
         )}
         {activeTab === 'gallery' && (
           <GalleryManager gallery={snapshot.gallery} onRefresh={loadSnapshot} />
         )}
         {activeTab === 'program' && (
-          <WeddingProgramEditor programs={snapshot.programs} onRefresh={loadSnapshot} />
+          <WeddingProgramEditor programs={snapshot.programs} weddingDate={snapshot.settings.eventDatetime.slice(0, 10)} onRefresh={loadSnapshot} />
         )}
         {activeTab === 'venue' && (
           <VenueEditor venue={snapshot.venue} onRefresh={loadSnapshot} />
