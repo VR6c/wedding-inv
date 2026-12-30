@@ -6,13 +6,6 @@ import {
   timingSafeEqual,
 } from 'node:crypto'
 import { neon } from '@neondatabase/serverless'
-import {
-  DEFAULT_GALLERY_MEDIA,
-  DEFAULT_GIFT_SETTINGS,
-  DEFAULT_PROGRAMS,
-  DEFAULT_VENUE,
-  DEFAULT_WEDDING_SETTINGS,
-} from '../src/data/defaultWeddingData.ts'
 
 const SESSION_COOKIE = 'wedding_admin_session'
 const SESSION_SECONDS = 60 * 60 * 12
@@ -54,10 +47,6 @@ async function database(): Promise<Sql> {
   return globalThis.weddingSql
 }
 
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS wedding_singletons (key text PRIMARY KEY, data jsonb NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS wedding_programs (id text PRIMARY KEY, sort_order int NOT NULL, data jsonb NOT NULL)`,
@@ -85,43 +74,6 @@ async function ensureDatabase(sql: Sql): Promise<void> {
   if (!globalThis.weddingSetup) {
     globalThis.weddingSetup = (async () => {
       for (const statement of SCHEMA) await sql.query(statement)
-
-      const seeds: [string, unknown][] = [
-        ['settings', DEFAULT_WEDDING_SETTINGS],
-        ['venue', DEFAULT_VENUE],
-        ['gift', DEFAULT_GIFT_SETTINGS],
-      ]
-      for (const [key, value] of seeds) {
-        await sql.query(
-          `INSERT INTO wedding_singletons (key, data) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO NOTHING`,
-          [key, JSON.stringify(clone(value))]
-        )
-      }
-      // Backfill settings created before the blessing message became editable.
-      await sql.query(
-        `UPDATE wedding_singletons SET data = data || jsonb_build_object('blessingMessageKm', $1::text)
-         WHERE key = 'settings' AND NOT data ? 'blessingMessageKm'`,
-        [DEFAULT_WEDDING_SETTINGS.blessingMessageKm]
-      )
-
-      const [{ count: programCount }] = await sql.query(`SELECT count(*)::int AS count FROM wedding_programs`)
-      if (programCount === 0) {
-        await sql.query(
-          `INSERT INTO wedding_programs (id, sort_order, data)
-           SELECT item->>'id', COALESCE((item->>'sortOrder')::int, 0), item FROM jsonb_array_elements($1::jsonb) AS item
-           ON CONFLICT (id) DO NOTHING`,
-          [JSON.stringify(clone(DEFAULT_PROGRAMS))]
-        )
-      }
-      const [{ count: mediaCount }] = await sql.query(`SELECT count(*)::int AS count FROM wedding_media`)
-      if (mediaCount === 0) {
-        await sql.query(
-          `INSERT INTO wedding_media (id, media_type, sort_order, data)
-           SELECT item->>'id', COALESCE(item->>'mediaType', 'gallery'), COALESCE((item->>'sortOrder')::int, 0), item
-           FROM jsonb_array_elements($1::jsonb) AS item ON CONFLICT (id) DO NOTHING`,
-          [JSON.stringify(clone(DEFAULT_GALLERY_MEDIA))]
-        )
-      }
 
       const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
       const adminPassword = process.env.ADMIN_PASSWORD
