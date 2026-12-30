@@ -12,7 +12,7 @@ import {
   DEFAULT_PROGRAMS,
   DEFAULT_VENUE,
   DEFAULT_WEDDING_SETTINGS,
-} from '../src/data/defaultWeddingData.js'
+} from '../src/data/defaultWeddingData.ts'
 
 const SESSION_COOKIE = 'wedding_admin_session'
 const SESSION_SECONDS = 60 * 60 * 12
