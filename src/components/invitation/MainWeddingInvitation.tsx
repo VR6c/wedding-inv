@@ -9,10 +9,10 @@ import { ProgramTimelineSection } from './sections/ProgramTimelineSection'
 import { VenueLocationSection } from './sections/VenueLocationSection'
 import { WeddingGiftSection } from './sections/WeddingGiftSection'
 import { ThankYouSection } from './sections/ThankYouSection'
+import { SMOOTH_EASE } from './motion'
 import type { PublicInvitationPayload } from '../../types/wedding'
 import './sunset-sections.css'
 
-const SMOOTH_EASE = [0.22, 1, 0.36, 1] as const
 interface MainWeddingInvitationProps {
   payload: PublicInvitationPayload
   musicControl?: React.ReactNode
@@ -39,15 +39,27 @@ export const MainWeddingInvitation: React.FC<MainWeddingInvitationProps> = ({ pa
       }
     }, { root: viewport })
 
-    const observeNewContent = () => {
-      for (const element of viewport.querySelectorAll('[data-invitation-reveal=""]')) {
+    const observeWithin = (root: ParentNode) => {
+      for (const element of root.querySelectorAll('[data-invitation-reveal=""]')) {
         element.setAttribute('data-invitation-reveal', 'pending')
         revealObserver.observe(element)
       }
     }
 
-    observeNewContent()
-    const contentObserver = new MutationObserver(observeNewContent)
+    observeWithin(viewport)
+    // Only scan nodes that were actually added; text updates (e.g. the countdown) are ignored.
+    const contentObserver = new MutationObserver((mutations) => {
+      for (const { addedNodes } of mutations) {
+        for (const node of addedNodes) {
+          if (!(node instanceof Element)) continue
+          if (node.getAttribute('data-invitation-reveal') === '') {
+            node.setAttribute('data-invitation-reveal', 'pending')
+            revealObserver.observe(node)
+          }
+          observeWithin(node)
+        }
+      }
+    })
     contentObserver.observe(viewport, { childList: true, subtree: true })
 
     return () => {

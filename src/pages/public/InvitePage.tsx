@@ -10,11 +10,12 @@ import { useAudioController } from '../../hooks/useAudioController'
 import { fetchInvitationByToken, trackInvitationEvent } from '../../lib/weddingApi'
 import type { InvitationLookupState, PublicInvitationPayload } from '../../types/wedding'
 
-const MainWeddingInvitation = lazy(() =>
+const loadMainInvitation = () =>
   import('../../components/invitation/MainWeddingInvitation').then((m) => ({
     default: m.MainWeddingInvitation,
   }))
-)
+
+const MainWeddingInvitation = lazy(loadMainInvitation)
 
 type InviteStage = 'intro' | 'cover' | 'main'
 
@@ -55,6 +56,11 @@ export const InvitePage: React.FC = () => {
       active = false
     }
   }, [token])
+
+  // Fetch the main invitation chunk while the guest watches the curtain, so tapping "open" is instant.
+  useEffect(() => {
+    if (lookupState === 'valid') void loadMainInvitation()
+  }, [lookupState])
 
   useEffect(() => {
     if (payload?.settings.siteTitle) {

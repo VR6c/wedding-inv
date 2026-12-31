@@ -1,7 +1,7 @@
 import React, { useId } from 'react'
 import { Heart } from 'lucide-react'
-import weddingCalligraphy from '../../../assets/gold-khmer-calligraphy-with-lotus-flourish.webp'
 import ornatePortraitFrame from '../../../assets/isolated-ornate-gold-frame.webp'
+import { CalligraphyImage } from '../motion'
 import { SunsetSectionHeading } from './SunsetSectionHeading'
 import type { WeddingSettings } from '../../../types/wedding'
 
@@ -38,13 +38,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ settings }) => {
       <div className="wedding-card" data-invitation-reveal="">
         <div>
           <h1 id="wedding-card-title" lang="km" className="wedding-card-title">
-            <img
-              src={weddingCalligraphy}
-              alt="សិរីសួស្តី អាពាហ៍ពិពាហ៍"
-              width={2172}
-              height={724}
-              className="h-auto w-full"
-            />
+            <CalligraphyImage />
           </h1>
           <div className="wedding-card-family-row">
             <WeddingCardParents

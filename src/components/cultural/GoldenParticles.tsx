@@ -20,7 +20,7 @@ const FALLING_STARS = Array.from({ length: STAR_COUNT }, (_, index) => {
   }
 })
 
-export const GoldenParticles: React.FC<GoldenParticlesProps> = ({ enabled = true }) => {
+export const GoldenParticles: React.FC<GoldenParticlesProps> = React.memo(({ enabled = true }) => {
   if (!enabled) return null
 
   return (
@@ -47,4 +47,6 @@ export const GoldenParticles: React.FC<GoldenParticlesProps> = ({ enabled = true
       ))}
     </div>
   )
-}
+})
+
+GoldenParticles.displayName = 'GoldenParticles'
