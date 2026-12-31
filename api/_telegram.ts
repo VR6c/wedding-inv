@@ -6,7 +6,10 @@ export async function notifyGuestWish(
 ): Promise<void> {
   const token = env.TELEGRAM_BOT_TOKEN?.trim()
   const chatId = env.TELEGRAM_CHAT_ID?.trim()
-  if (!token || !chatId) return
+  if (!token || !chatId) {
+    console.warn('Telegram wedding wish alert skipped: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set.')
+    return
+  }
 
   // The wish is already stored. A failed alert must not cause a second submission.
   try {
