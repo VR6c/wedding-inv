@@ -6,6 +6,7 @@ import {
   bulkImportGuests,
   deleteGuest,
   regenerateInvitationToken,
+  updateInvitationSlug,
   toggleInvitationStatus,
   upsertGuestWithInvitation,
 } from '../../lib/weddingApi'
@@ -252,6 +253,13 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
                   onToggleActive={() =>
                     inv && perform(() => toggleInvitationStatus(inv.id, !inv.isActive).then(() => null), 'Could not update the invitation.')
                   }
+                  onSaveSlug={async (slug) => {
+                    if (!inv) return
+                    await perform(async () => {
+                      const saved = await updateInvitationSlug(inv.id, slug)
+                      return `Link updated to ${saved}.`
+                    }, 'Could not update the link.')
+                  }}
                   onRegenerate={() =>
                     inv &&
                     perform(async () => {

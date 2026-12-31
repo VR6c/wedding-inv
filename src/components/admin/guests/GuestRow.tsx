@@ -1,5 +1,5 @@
-import React from 'react'
-import { Check, Copy, Edit3, ExternalLink, MessageCircle, RefreshCw, Send, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react'
+import React, { useState } from 'react'
+import { Check, Copy, X, Edit3, ExternalLink, MessageCircle, RefreshCw, Send, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react'
 import { buildTelegramShareUrl, buildWhatsAppShareUrl, formatRelativeTime, getGuestTypeLabel, getInvitePath } from '../../../lib/utils'
 import type { GuestWithInvitation } from '../../../types/wedding'
 
@@ -9,13 +9,25 @@ interface GuestRowProps {
   onCopy: (token: string) => void
   onEdit: () => void
   onToggleActive: () => void
+  onSaveSlug: (slug: string) => Promise<void>
   onRegenerate: () => void
   onDelete: () => void
 }
 
-export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdit, onToggleActive, onRegenerate, onDelete }) => {
+export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdit, onToggleActive, onSaveSlug, onRegenerate, onDelete }) => {
+  const [editingSlug, setEditingSlug] = useState(false)
+  const [slugDraft, setSlugDraft] = useState('')
   const inv = guest.invitation
   const typeBadge = getGuestTypeLabel(guest.guestType)
+  const startEditSlug = () => {
+    setSlugDraft(inv?.slug ?? inv?.token ?? '')
+    setEditingSlug(true)
+  }
+  const commitSlug = async () => {
+    const next = slugDraft.trim()
+    setEditingSlug(false)
+    if (next && next !== (inv?.slug ?? inv?.token)) await onSaveSlug(next)
+  }
   return (
       <tr className="hover:bg-royal-ivory/60 transition">
         <td className="px-4 py-3">
@@ -38,9 +50,35 @@ export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdi
           {inv ? (
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
-                <code className="rounded bg-royal-ivory px-2 py-0.5 text-xs font-mono text-royal-ink border border-royal-gold/30">
-                  {inv.slug ?? inv.token}
-                </code>
+                {editingSlug ? (
+                  <>
+                    <input
+                      autoFocus
+                      value={slugDraft}
+                      onChange={(e) => setSlugDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void commitSlug()
+                        if (e.key === 'Escape') setEditingSlug(false)
+                      }}
+                      className="w-44 rounded border border-royal-gold/50 bg-royal-ivory px-2 py-0.5 text-xs font-mono text-royal-ink outline-none focus:border-royal-gold"
+                    />
+                    <button type="button" onClick={() => void commitSlug()} title="Save link" className="rounded p-1 hover:bg-royal-champagne text-royal-ink">
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" onClick={() => setEditingSlug(false)} title="Cancel" className="rounded p-1 hover:bg-royal-champagne text-royal-ink">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <code className="rounded bg-royal-ivory px-2 py-0.5 text-xs font-mono text-royal-ink border border-royal-gold/30">
+                      {inv.slug ?? inv.token}
+                    </code>
+                    <button type="button" onClick={startEditSlug} title="Edit link name" className="rounded p-1 hover:bg-royal-champagne text-royal-ink">
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => onCopy(inv.slug ?? inv.token)}

@@ -429,7 +429,11 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   }
 
   .invitation-guest-nameplate-content {
-    padding: 1.5rem 13% 1.75rem;
+    padding: 1.5rem 21% 1.75rem;
+  }
+
+  .invitation-guest-nameplate-content p {
+    line-height: 1.5;
   }
 }
 

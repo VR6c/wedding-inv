@@ -143,7 +143,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
                 <span className="text-[11px] uppercase tracking-[0.2em] invitation-gold-lettering font-semibold">
                   {guestBadge.km} • {guestBadge.en}
                 </span>
-                <p lang="km" className="invitation-cover-guest-khmer khmer-display text-lg sm:text-xl md:text-2xl invitation-gold-lettering">
+                <p lang="km" className="invitation-cover-guest-khmer khmer-display text-base sm:text-xl md:text-2xl invitation-gold-lettering">
                   {guestNameKm}
                 </p>
                 {guestNameEn && (

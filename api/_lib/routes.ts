@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { CLEARED_SESSION_COOKIE, hashPassword, passwordMatches, readSession, requireAdmin, sessionCookie } from './auth.js'
-import { saveSingleton, uniqueSlug } from './db.js'
+import { saveSingleton, slugify, uniqueSlug } from './db.js'
 import type { JsonRecord, Row, Sql } from './db.js'
 import { HttpError, json, noContent, readBody } from './http.js'
 import { adminSnapshot, publicPayload } from './payloads.js'
@@ -300,6 +300,20 @@ export const adminRoutes: Record<string, Handler> = {
       token,
     ])
     return json({ token })
+  },
+
+  'POST admin-invitation-slug': async ({ db, request }) => {
+    const input = await readBody(request)
+    const raw = String(input.slug || '').slice(0, 120)
+    const slug = slugify(raw, '')
+    if (!/[\p{L}\p{N}]/u.test(raw)) {
+      throw new HttpError('Enter a link name using letters or numbers.', 400)
+    }
+    const invitationId = String(input.invitationId || '')
+    const taken = await db.query(`SELECT 1 FROM wedding_invitations WHERE lower(slug) = $1 AND id <> $2`, [slug, invitationId])
+    if (taken.length) throw new HttpError('That link name is already used by another guest.', 409)
+    await db.query(`UPDATE wedding_invitations SET slug = $2 WHERE id = $1`, [invitationId, slug])
+    return json({ slug })
   },
 
   'POST admin-guest-delete': async ({ db, request }) => {

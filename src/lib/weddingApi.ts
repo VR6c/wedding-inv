@@ -264,6 +264,21 @@ export async function regenerateInvitationToken(invitationId: string): Promise<s
   return result.token
 }
 
+export async function updateInvitationSlug(invitationId: string, slug: string): Promise<string> {
+  if (!isApiConfigured) {
+    const state = loadDemoState()
+    const guest = state.guests.find((item) => item.invitation?.id === invitationId)
+    if (guest?.invitation) guest.invitation.slug = slug.trim()
+    saveDemoState(state)
+    return slug.trim()
+  }
+  const result = await apiRequest<{ slug: string }>('admin-invitation-slug', {
+    method: 'POST',
+    body: JSON.stringify({ invitationId, slug }),
+  })
+  return result.slug
+}
+
 export async function deleteGuest(guestId: string): Promise<void> {
   if (!isApiConfigured) {
     const state = loadDemoState()
