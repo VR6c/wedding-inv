@@ -52,13 +52,8 @@ export async function publicPayload(sql: Sql, rawToken: string): Promise<JsonRec
   const invitation = rows[0]
   if (!invitation) return { status: 'not_found', ...common }
   if (!invitation.is_active) return { status: 'disabled', ...common }
-  const otherWishes = await sql.query(
-    `SELECT wish FROM wedding_invitations WHERE id <> $1 AND is_active AND wish IS NOT NULL ORDER BY wish->>'updatedAt' DESC`,
-    [invitation.id]
-  )
   return {
     status: 'valid',
-    otherWishes: otherWishes.map((item) => item.wish),
     guest: {
       nameKm: invitation.name_km,
       nameEn: invitation.name_en,

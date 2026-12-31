@@ -136,10 +136,6 @@ export function getDemoPublicInvitationPayload(token: string): PublicInvitationP
 
   return {
     status: 'valid',
-    otherWishes: state.guests.flatMap(({ invitation }) =>
-      invitation?.isActive && invitation !== matchedGuest.invitation && invitation.wish
-        ? [invitation.wish] : []
-    ).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     guest: {
       nameKm: matchedGuest.nameKm,
       nameEn: matchedGuest.nameEn,

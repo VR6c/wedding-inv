@@ -134,7 +134,6 @@ export interface GiftSettings {
 
 export interface PublicInvitationPayload {
   status: 'valid' | 'disabled' | 'not_found'
-  otherWishes?: GuestWish[]
   guest?: {
     nameKm: string
     nameEn: string

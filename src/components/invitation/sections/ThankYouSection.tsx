@@ -27,7 +27,7 @@ function MessengerIcon() {
 }
 
 export const ThankYouSection: React.FC<ThankYouSectionProps> = ({ payload }) => {
-  const { settings, guest, invitation, otherWishes } = payload
+  const { settings, guest, invitation } = payload
   const [phoneVisible, setPhoneVisible] = useState(false)
 
   return (
@@ -59,7 +59,6 @@ export const ThankYouSection: React.FC<ThankYouSectionProps> = ({ payload }) => 
             token={invitation.token}
             author={guest.nameKm || guest.nameEn}
             initialWish={invitation.wish}
-            otherWishes={otherWishes ?? []}
           />
         )}
       </div>

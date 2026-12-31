@@ -11,7 +11,6 @@ interface GuestWishesProps {
   token: string
   author: string
   initialWish?: GuestWish
-  otherWishes: GuestWish[]
 }
 
 function WishMessage({ wish }: { wish: GuestWish }) {
@@ -26,7 +25,7 @@ function WishMessage({ wish }: { wish: GuestWish }) {
   )
 }
 
-export function GuestWishes({ token, author, initialWish, otherWishes }: GuestWishesProps) {
+export function GuestWishes({ token, author, initialWish }: GuestWishesProps) {
   const [wish, setWish] = useState(initialWish ?? null)
   const [draft, setDraft] = useState(initialWish?.message ?? '')
   const [editing, setEditing] = useState(false)
@@ -34,7 +33,6 @@ export function GuestWishes({ token, author, initialWish, otherWishes }: GuestWi
   const confirmation = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
-  const [visibleCount, setVisibleCount] = useState(3)
 
   useEffect(() => {
     if (showThanks) confirmation.current?.scrollIntoView({ block: 'nearest' })
@@ -137,19 +135,6 @@ export function GuestWishes({ token, author, initialWish, otherWishes }: GuestWi
         </form>
       )}
       {error && <p role="alert" className="mt-3 text-royal-ink">មិនអាចរក្សាទុកបានទេ។ សូមព្យាយាមម្ដងទៀត។</p>}
-
-      {otherWishes.length > 0 && (
-        <ul className="mt-5 divide-y divide-royal-gold/30 border-t border-royal-gold/30">
-          {otherWishes.slice(0, visibleCount).map((entry, index) => (
-            <li key={index} className="py-4"><WishMessage wish={entry} /></li>
-          ))}
-        </ul>
-      )}
-      {visibleCount < otherWishes.length && (
-        <button type="button" className="sunset-button" onClick={() => setVisibleCount(visibleCount + 5)}>
-          មើលសារបន្ថែម
-        </button>
-      )}
     </section>
   )
 }
