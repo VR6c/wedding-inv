@@ -321,7 +321,7 @@ export async function uploadWeddingMediaFile(
   }
 
   if (isApiConfigured && uploadFile.size > 4 * 1024 * 1024) {
-    throw new Error('MongoDB media uploads must be 4 MB or smaller on the current Vercel setup.')
+    throw new Error('Media uploads must be 4 MB or smaller on the current Vercel setup.')
   }
 
   if (!isApiConfigured) {

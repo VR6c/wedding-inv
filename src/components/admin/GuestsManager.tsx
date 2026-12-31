@@ -1,30 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react'
-import {
-  Check,
-  Copy,
-  Download,
-  Edit3,
-  ExternalLink,
-  MessageCircle,
-  Plus,
-  RefreshCw,
-  Search,
-  Send,
-  ShieldBan,
-  ShieldCheck,
-  Trash2,
-  Upload,
-  Users,
-  X,
-} from 'lucide-react'
+import { Download, Plus, Search, Upload, Users, X } from 'lucide-react'
 import { exportGuestsToSpreadsheet, parseGuestSpreadsheet } from '../../lib/guestExcel'
-import {
-  buildTelegramShareUrl,
-  buildWhatsAppShareUrl,
-  formatRelativeTime,
-  getGuestTypeLabel,
-  getInviteUrl,
-} from '../../lib/utils'
+import { getInviteUrl } from '../../lib/utils'
 import {
   bulkImportGuests,
   deleteGuest,
@@ -34,35 +11,30 @@ import {
 } from '../../lib/weddingApi'
 import type { GuestType, GuestWithInvitation } from '../../types/wedding'
 import Select from '../ui/Select'
+import { BulkGenerateModal } from './guests/BulkGenerateModal'
+import type { BulkGuestRow } from './guests/BulkGenerateModal'
+import { GuestEditorModal } from './guests/GuestEditorModal'
+import type { GuestInput } from './guests/GuestEditorModal'
+import { GuestRow } from './guests/GuestRow'
 
 interface GuestsManagerProps {
   guests: GuestWithInvitation[]
   onRefresh: () => Promise<void>
 }
 
+type StatusFilter = 'all' | 'opened' | 'unopened' | 'disabled'
+
 export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh }) => {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | GuestType>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'opened' | 'unopened' | 'disabled'>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  // Modal state for Add / Edit
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editingGuest, setEditingGuest] = useState<GuestWithInvitation | null>(null)
-  const [nameKm, setNameKm] = useState('')
-  const [nameEn, setNameEn] = useState('')
-  const [guestType, setGuestType] = useState<GuestType>('individual')
-  const [phone, setPhone] = useState('')
-  const [notes, setNotes] = useState('')
-  const [expectedPartySize, setExpectedPartySize] = useState(1)
-  const [isActive, setIsActive] = useState(true)
-
-  // Bulk generator modal
+  // `undefined` = closed, `null` = adding a new guest, otherwise editing that guest.
+  const [editing, setEditing] = useState<GuestWithInvitation | null | undefined>(undefined)
   const [bulkModalOpen, setBulkModalOpen] = useState(false)
-  const [bulkLines, setBulkLines] = useState('')
-  const [bulkType, setBulkType] = useState<GuestType>('individual')
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -86,107 +58,48 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
     })
   }, [guests, search, typeFilter, statusFilter])
 
-  const openAddModal = () => {
-    setEditingGuest(null)
-    setNameKm('')
-    setNameEn('')
-    setGuestType('individual')
-    setPhone('')
-    setNotes('')
-    setExpectedPartySize(1)
-    setIsActive(true)
-    setEditorOpen(true)
-  }
-
-  const openEditModal = (guest: GuestWithInvitation) => {
-    setEditingGuest(guest)
-    setNameKm(guest.nameKm)
-    setNameEn(guest.nameEn)
-    setGuestType(guest.guestType)
-    setPhone(guest.phone)
-    setNotes(guest.notes)
-    setExpectedPartySize(guest.expectedPartySize)
-    setIsActive(guest.invitation?.isActive ?? true)
-    setEditorOpen(true)
-  }
-
-  const handleSaveGuest = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!nameKm.trim()) return
+  /** Runs a mutation, then refreshes the list; failures surface in the feedback banner. */
+  const perform = async (action: () => Promise<string | null>, fallbackError: string) => {
     setBusy(true)
     try {
-      await upsertGuestWithInvitation({
-        id: editingGuest?.id,
-        nameKm: nameKm.trim(),
-        nameEn: nameEn.trim(),
-        guestType,
-        phone: phone.trim(),
-        notes: notes.trim(),
-        expectedPartySize,
-        isActive,
-      })
-      setEditorOpen(false)
-      setFeedback(editingGuest ? 'Guest updated.' : 'Guest & unique invitation link generated.')
+      const message = await action()
+      if (message) setFeedback(message)
       await onRefresh()
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Could not save the guest.')
+      setFeedback(err instanceof Error ? err.message : fallbackError)
     } finally {
       setBusy(false)
     }
   }
 
-  const handleBulkGenerate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const parsed = bulkLines
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const [kmPart, enPart] = line.split('|').map((s) => s.trim())
-        return {
-          nameKm: kmPart,
-          nameEn: enPart || '',
-          guestType: bulkType,
-          phone: '',
-          notes: 'Bulk generated',
-          expectedPartySize: bulkType === 'couple' ? 2 : bulkType === 'family' ? 4 : 1,
-        }
-      })
+  const handleSaveGuest = (input: GuestInput) =>
+    perform(async () => {
+      await upsertGuestWithInvitation(input)
+      const wasEditing = Boolean(editing)
+      setEditing(undefined)
+      return wasEditing ? 'Guest updated.' : 'Guest & unique invitation link generated.'
+    }, 'Could not save the guest.')
 
-    if (parsed.length === 0) return
-    setBusy(true)
-    try {
-      const count = await bulkImportGuests(parsed)
+  const handleBulkGenerate = (rows: BulkGuestRow[]) =>
+    perform(async () => {
+      const count = await bulkImportGuests(rows)
       setBulkModalOpen(false)
-      setBulkLines('')
-      setFeedback(`Generated ${count} personalized invitation links.`)
-      await onRefresh()
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Could not generate invitation links.')
-    } finally {
-      setBusy(false)
-    }
-  }
+      return `Generated ${count} personalized invitation links.`
+    }, 'Could not generate invitation links.')
 
   const handleImportSpreadsheet = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setBusy(true)
-    try {
+    await perform(async () => {
       const rows = await parseGuestSpreadsheet(file)
       if (rows.length === 0) {
         setFeedback('No valid guest rows found in the uploaded file.')
-      } else {
-        const count = await bulkImportGuests(rows)
-        setFeedback(`Imported ${count} guests from ${file.name}.`)
-        await onRefresh()
+        return null
       }
-    } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'Failed to parse spreadsheet.')
-    } finally {
-      setBusy(false)
-      if (fileInputRef.current) fileInputRef.current.value = ''
-    }
+      const count = await bulkImportGuests(rows)
+      return `Imported ${count} guests from ${file.name}.`
+    }, 'Failed to parse spreadsheet.')
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const handleCopy = async (token: string, id: string) => {
@@ -213,7 +126,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={openAddModal}
+            onClick={() => setEditing(null)}
             className="inline-flex items-center gap-1.5 rounded-lg royal-gold-action px-3.5 py-2 text-xs font-medium transition"
           >
             <Plus className="w-4 h-4 text-royal-ink" />
@@ -300,7 +213,7 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
           className="sm:min-w-[14rem]"
         />
 
-        <Select<'all' | 'opened' | 'unopened' | 'disabled'>
+        <Select<StatusFilter>
           value={statusFilter}
           onChange={setStatusFilter}
           options={[
@@ -313,7 +226,6 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
         />
       </div>
 
-      {/* Guests Table */}
       <div className="overflow-x-auto rounded-xl royal-gold-panel">
         <table className="min-w-full divide-y divide-royal-gold/20 text-left text-xs sm:text-sm">
           <thead className="bg-royal-champagne/45 text-royal-ink">
@@ -329,166 +241,30 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
           <tbody className="divide-y divide-royal-gold/15">
             {filteredGuests.map((guest) => {
               const inv = guest.invitation
-              const typeBadge = getGuestTypeLabel(guest.guestType)
               return (
-                <tr key={guest.id} className="hover:bg-royal-ivory/60 transition">
-                  <td className="px-4 py-3">
-                    <p className="khmer-body font-semibold text-royal-ink">{guest.nameKm}</p>
-                    {guest.nameEn && <p className="text-xs text-royal-muted">{guest.nameEn}</p>}
-                    {guest.phone && <p className="text-[11px] text-royal-muted">{guest.phone}</p>}
-                    {inv?.wish && (
-                      <details className="mt-1 text-xs">
-                        <summary className="cursor-pointer text-royal-gold">Wedding wish</summary>
-                        <p className="khmer-body mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{inv.wish.message}</p>
-                      </details>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="inline-flex rounded-full bg-royal-champagne/70 px-2.5 py-0.5 text-xs text-royal-ink border border-royal-gold/30">
-                      {typeBadge.en}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {inv ? (
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5">
-                          <code className="rounded bg-royal-ivory px-2 py-0.5 text-xs font-mono text-royal-ink border border-royal-gold/30">
-                            {inv.token}
-                          </code>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(inv.token, guest.id)}
-                            title="Copy invitation link"
-                            className="rounded p-1 hover:bg-royal-champagne text-royal-ink"
-                          >
-                            {copiedId === guest.id ? (
-                              <Check className="w-3.5 h-3.5 text-royal-ink" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <a
-                            href={`/invite/${inv.token}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="Preview invitation"
-                            className="rounded p-1 hover:bg-royal-champagne text-royal-ink"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px]">
-                          <a
-                            href={buildTelegramShareUrl(inv.token, guest.nameKm)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-royal-ink hover:underline"
-                          >
-                            <Send className="w-3 h-3" /> Telegram
-                          </a>
-                          <a
-                            href={buildWhatsAppShareUrl(inv.token, guest.nameKm)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-royal-ink hover:underline"
-                          >
-                            <MessageCircle className="w-3 h-3" /> WhatsApp
-                          </a>
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-royal-muted">No token</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {!inv?.isActive ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-royal-champagne px-2.5 py-0.5 text-xs text-royal-ink border border-royal-gold/55">
-                        Disabled
-                      </span>
-                    ) : inv.openedAt ? (
-                      <div>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-royal-ivory px-2.5 py-0.5 text-xs text-royal-ink border border-royal-gold/55">
-                          Opened ({inv.openCount}x)
-                        </span>
-                        <p className="text-[11px] text-royal-muted mt-0.5">
-                          {formatRelativeTime(inv.openedAt)}
-                        </p>
-                      </div>
-                    ) : (
-                      <span className="inline-flex rounded-full bg-royal-champagne px-2.5 py-0.5 text-xs text-royal-ink border border-royal-gold/55">
-                        Unopened
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {inv?.rsvpStatus === 'attending' ? (
-                      <span className="inline-flex rounded-full bg-royal-button px-2.5 py-0.5 text-xs text-royal-ink">
-                        Attending ({inv.rsvpGuestsCount ?? guest.expectedPartySize})
-                      </span>
-                    ) : inv?.rsvpStatus === 'declined' ? (
-                      <span className="inline-flex rounded-full bg-royal-champagne px-2.5 py-0.5 text-xs text-royal-ink border border-royal-gold/55">
-                        Declined
-                      </span>
-                    ) : (
-                      <span className="text-xs text-royal-muted">Pending RSVP</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(guest)}
-                        title="Edit guest"
-                        className="rounded-lg p-1.5 text-royal-ink hover:bg-royal-champagne transition"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      {inv && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await toggleInvitationStatus(inv.id, !inv.isActive)
-                              await onRefresh()
-                            }}
-                            title={inv.isActive ? 'Disable invitation' : 'Enable invitation'}
-                            className="rounded-lg p-1.5 text-royal-ink hover:bg-royal-champagne transition"
-                          >
-                            {inv.isActive ? (
-                              <ShieldBan className="w-4 h-4 text-royal-ink" />
-                            ) : (
-                              <ShieldCheck className="w-4 h-4 text-royal-ink" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await regenerateInvitationToken(inv.id)
-                              setFeedback(`Regenerated new token for ${guest.nameKm}.`)
-                              await onRefresh()
-                            }}
-                            title="Regenerate non-guessable token"
-                            className="rounded-lg p-1.5 text-royal-ink hover:bg-royal-champagne transition"
-                          >
-                            <RefreshCw className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await deleteGuest(guest.id)
-                          setFeedback(`Deleted ${guest.nameKm}.`)
-                          await onRefresh()
-                        }}
-                        title="Delete guest"
-                        className="rounded-lg p-1.5 text-royal-ink hover:bg-royal-champagne transition"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                <GuestRow
+                  key={guest.id}
+                  guest={guest}
+                  copied={copiedId === guest.id}
+                  onCopy={(token) => handleCopy(token, guest.id)}
+                  onEdit={() => setEditing(guest)}
+                  onToggleActive={() =>
+                    inv && perform(() => toggleInvitationStatus(inv.id, !inv.isActive).then(() => null), 'Could not update the invitation.')
+                  }
+                  onRegenerate={() =>
+                    inv &&
+                    perform(async () => {
+                      await regenerateInvitationToken(inv.id)
+                      return `Regenerated new token for ${guest.nameKm}.`
+                    }, 'Could not regenerate the token.')
+                  }
+                  onDelete={() =>
+                    perform(async () => {
+                      await deleteGuest(guest.id)
+                      return `Deleted ${guest.nameKm}.`
+                    }, 'Could not delete the guest.')
+                  }
+                />
               )
             })}
             {filteredGuests.length === 0 && (
@@ -502,189 +278,12 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
         </table>
       </div>
 
-      {/* Add / Edit Guest Modal */}
-      {editorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-royal-background/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl royal-gold-panel p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-royal-ink">
-                {editingGuest ? 'Edit Guest & Invitation' : 'Add New Guest'}
-              </h3>
-              <button type="button" onClick={() => setEditorOpen(false)}>
-                <X className="w-5 h-5 text-royal-ink" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveGuest} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-royal-ink mb-1">
-                  Guest Name (Khmer) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nameKm}
-                  onChange={(e) => setNameKm(e.target.value)}
-                  placeholder="ឧ. លោក សុខ វិបុល ព្រមទាំងក្រុមគ្រួសារ"
-                  className="admin-field"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-royal-ink mb-1">
-                  Guest Name (English)
-                </label>
-                <input
-                  type="text"
-                  value={nameEn}
-                  onChange={(e) => setNameEn(e.target.value)}
-                  placeholder="e.g. Mr. Sok Vibol & Family"
-                  className="admin-field"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-royal-ink mb-1">
-                    Guest Type
-                  </label>
-                  <Select<GuestType>
-                    value={guestType}
-                    onChange={setGuestType}
-                    options={[
-                      { value: 'individual', label: 'Individual' },
-                      { value: 'couple', label: 'Couple' },
-                      { value: 'family', label: 'Family' },
-                      { value: 'company', label: 'Company' },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-royal-ink mb-1">
-                    Expected Party Size
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={expectedPartySize}
-                    onChange={(e) => setExpectedPartySize(Number(e.target.value))}
-                    className="admin-field"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-royal-ink mb-1">Phone</label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+855 12 ..."
-                    className="admin-field"
-                  />
-                </div>
-
-                <label className="flex items-center gap-2 pt-5 text-sm text-royal-ink">
-                  <input
-                    type="checkbox"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="rounded border-royal-gold text-royal-ink"
-                  />
-                  <span>Invitation Link Active</span>
-                </label>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-royal-ink mb-1">Notes</label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Table or VIP note..."
-                  className="admin-field"
-                />
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditorOpen(false)}
-                  className="rounded-lg border border-royal-gold/50 px-4 py-2 text-xs font-medium text-royal-ink"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="rounded-lg royal-gold-action px-5 py-2 text-xs font-medium transition"
-                >
-                  {busy ? 'Saving...' : 'Save Guest'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {editing !== undefined && (
+        <GuestEditorModal guest={editing} busy={busy} onClose={() => setEditing(undefined)} onSave={handleSaveGuest} />
       )}
 
-      {/* Bulk Generate Modal */}
       {bulkModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-royal-background/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl royal-gold-panel p-6">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-lg font-semibold text-royal-ink">
-                Bulk Generate Invitations
-              </h3>
-              <button type="button" onClick={() => setBulkModalOpen(false)}>
-                <X className="w-5 h-5 text-royal-ink" />
-              </button>
-            </div>
-            <p className="text-xs text-royal-muted mb-3">
-              Enter one guest per line. Optionally separate Khmer and English names with <code>|</code> (e.g. <code>លោក សុខា | Mr. Sokha</code>).
-            </p>
-            <form onSubmit={handleBulkGenerate} className="space-y-3">
-              <Select<GuestType>
-                value={bulkType}
-                onChange={setBulkType}
-                options={[
-                  { value: 'individual', label: 'Default Type: Individual' },
-                  { value: 'couple', label: 'Default Type: Couple' },
-                  { value: 'family', label: 'Default Type: Family' },
-                  { value: 'company', label: 'Default Type: Company' },
-                ]}
-              />
-
-              <textarea
-                rows={6}
-                required
-                value={bulkLines}
-                onChange={(e) => setBulkLines(e.target.value)}
-                placeholder={'លោក សុខ ដារ៉ា | Mr. Sok Dara\nក្រុមហ៊ុន ភ្នំពេញ | Phnom Penh Corp'}
-                className="admin-field"
-              />
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBulkModalOpen(false)}
-                  className="rounded-lg border border-royal-gold/50 px-4 py-2 text-xs font-medium text-royal-ink"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="rounded-lg royal-gold-action px-5 py-2 text-xs font-medium transition"
-                >
-                  {busy ? 'Generating...' : 'Generate Unique Links'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <BulkGenerateModal busy={busy} onClose={() => setBulkModalOpen(false)} onGenerate={handleBulkGenerate} />
       )}
     </div>
   )

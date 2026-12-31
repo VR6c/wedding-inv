@@ -19,15 +19,13 @@ import {
   X,
 } from 'lucide-react'
 import { GuestsManager } from '../../components/admin/GuestsManager'
-import {
-  GalleryManager,
-  GiftEditor,
-  MusicEditor,
-  WebsiteSettingsEditor,
-  WeddingInfoEditor,
-  WeddingProgramEditor,
-  VenueEditor,
-} from '../../components/admin/AdminContentManagers'
+import { GalleryManager } from '../../components/admin/editors/GalleryManager'
+import { GiftEditor } from '../../components/admin/editors/GiftEditor'
+import { MusicEditor } from '../../components/admin/editors/MusicEditor'
+import { WebsiteSettingsEditor } from '../../components/admin/editors/WebsiteSettingsEditor'
+import { WeddingInfoEditor } from '../../components/admin/editors/WeddingInfoEditor'
+import { WeddingProgramEditor } from '../../components/admin/editors/WeddingProgramEditor'
+import { VenueEditor } from '../../components/admin/editors/VenueEditor'
 import { formatRelativeTime } from '../../lib/utils'
 import {
   fetchAdminSnapshot,
