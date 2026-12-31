@@ -94,7 +94,7 @@ export const InvitePage: React.FC = () => {
           <CurtainIntro key="curtain" onComplete={handleCurtainComplete} />
         )}
 
-        {stage === 'cover' && (
+        {(stage === 'intro' || stage === 'cover') && (
           <InvitationCover
             key="cover"
             settings={payload.settings}

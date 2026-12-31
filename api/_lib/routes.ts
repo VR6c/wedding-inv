@@ -1,7 +1,10 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { CLEARED_SESSION_COOKIE, hashPassword, passwordMatches, readSession, requireAdmin, sessionCookie } from './auth.js'
 import { saveSingleton, slugify, uniqueSlug } from './db.js'
 import type { JsonRecord, Row, Sql } from './db.js'
+import { env } from './env.js'
 import { HttpError, json, noContent, readBody } from './http.js'
 import { adminSnapshot, publicPayload } from './payloads.js'
 import { createGuestWish } from './wishes.js'
@@ -17,6 +20,8 @@ export type Handler = (ctx: Context) => Promise<Response>
 const ALLOWED_EVENTS = new Set(['opened', 'video_completed', 'video_skipped', 'rsvp_updated'])
 const ALLOWED_RSVP = new Set(['pending', 'attending', 'declined'])
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+const MEDIA_BUCKET = 'wedding-media'
+const MAX_LARGE_MEDIA_BYTES = { audio: 20 * 1024 * 1024, video: 50 * 1024 * 1024 }
 const MAX_IMPORT_ROWS = 1000
 const MIN_PASSWORD_LENGTH = 12
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -372,6 +377,38 @@ export const adminRoutes: Record<string, Handler> = {
       ]
     )
     return json({ url: `/api?op=media&id=${id}`, storagePath: `db:${id}` })
+  },
+
+  // Audio/video go straight from the browser to Neon Object Storage (Vercel caps request bodies at 4.5 MB).
+  'POST admin-media-presign': async ({ request }) => {
+    const input = await readBody(request)
+    const kind = String(input.kind) as 'audio' | 'video'
+    const size = Number(input.size)
+    const maxBytes = MAX_LARGE_MEDIA_BYTES[kind]
+    if (!maxBytes) throw new HttpError('Unsupported media kind.', 400)
+    if (!(size > 0) || size > maxBytes) {
+      throw new HttpError(`${kind} must be ${maxBytes / 1024 / 1024} MB or smaller.`, 413)
+    }
+    const contentType = String(input.contentType || '')
+    if (!contentType.startsWith(`${kind}/`)) throw new HttpError(`Unsupported ${kind} format.`, 400)
+
+    const folder = String(input.folder || 'uploads').replace(/[^a-zA-Z0-9_-]/g, '') || 'uploads'
+    const extension = String(input.fileName || '').match(/\.([a-zA-Z0-9]{1,5})$/)?.[1]?.toLowerCase()
+    const key = `${folder}/${randomUUID()}${extension ? `.${extension}` : ''}`
+
+    const s3 = new S3Client({ forcePathStyle: true })
+    const uploadUrl = await getSignedUrl(
+      s3,
+      new PutObjectCommand({
+        Bucket: MEDIA_BUCKET,
+        Key: key,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+      { expiresIn: 600 }
+    )
+    const endpoint = env('AWS_ENDPOINT_URL_S3').replace(/\/$/, '')
+    return json({ uploadUrl, url: `${endpoint}/${MEDIA_BUCKET}/${key}`, storagePath: `s3:${MEDIA_BUCKET}/${key}` })
   },
 
   'POST admin-gallery-add': async ({ db, request }) => {

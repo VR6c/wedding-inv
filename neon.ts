@@ -3,6 +3,11 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({
   // Declare your Neon services here
   auth: false,
+  buckets: {
+    // Large guest-facing media (audio/video); anonymous reads, authenticated writes.
+    "wedding-media": { access: "public_read" },
+    uploads: { access: "private" },
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {

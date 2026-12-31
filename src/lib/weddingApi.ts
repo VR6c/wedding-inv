@@ -362,7 +362,8 @@ export async function uploadWeddingMediaFile(
     height = compressed.height
   }
 
-  if (isApiConfigured && uploadFile.size > 4 * 1024 * 1024) {
+  const direct = isApiConfigured && kind !== 'image'
+  if (isApiConfigured && !direct && uploadFile.size > 4 * 1024 * 1024) {
     throw new Error('Media uploads must be 4 MB or smaller on the current Vercel setup.')
   }
 
@@ -376,6 +377,21 @@ export async function uploadWeddingMediaFile(
       return { url, storagePath: `demo/${folder}/${uploadFile.name}`, width, height }
     }
     return { url: URL.createObjectURL(file), storagePath: `demo/${folder}/${file.name}` }
+  }
+
+  if (direct) {
+    const contentType = file.type || (kind === 'audio' ? 'audio/mpeg' : 'video/mp4')
+    const presigned = await apiRequest<{ uploadUrl: string; url: string; storagePath: string }>('admin-media-presign', {
+      method: 'POST',
+      body: JSON.stringify({ kind, folder, fileName: file.name, contentType, size: file.size }),
+    })
+    const response = await fetch(presigned.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: file,
+    })
+    if (!response.ok) throw new Error(`Upload to storage failed (${response.status}).`)
+    return { url: presigned.url, storagePath: presigned.storagePath }
   }
 
   const form = new FormData()
