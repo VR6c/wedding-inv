@@ -642,8 +642,10 @@
   min-height: 16rem;
   aspect-ratio: 4 / 3;
   overflow: hidden;
+  isolation: isolate;
   border: 1px solid var(--scene-line);
   border-radius: 0.75rem;
+  box-shadow: 0 0 0 3px rgb(var(--royal-ivory) / 0.12), 0 8px 22px rgb(0 0 0 / 0.25);
   background: rgb(var(--royal-champagne));
 }
 
@@ -662,7 +664,12 @@
 
 @media (max-width: 30rem) {
   .sunset-venue-map {
-    aspect-ratio: 1 / 1;
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+  }
+
+  .sunset-venue-card {
+    padding: 0.75rem;
   }
 }
 
@@ -699,6 +706,10 @@
 
 .sunset-venue-view {
   min-width: min(100%, 13rem);
+  min-height: 3rem;
+  color: #3d2b0d;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
   margin-top: clamp(1rem, 3vw, 1.75rem);
 }
 

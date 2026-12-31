@@ -28,7 +28,7 @@ export function VenueLocationSection({ venue }: VenueLocationSectionProps) {
             {map.href && (
               <a href={map.href} target="_blank" rel="noopener noreferrer" className="sunset-button sunset-button-primary sunset-venue-view">
                 <MapPin aria-hidden="true" />
-                <span className="invitation-gold-lettering">View Location</span>
+                <span>View Location</span>
               </a>
             )}
           </figcaption>
