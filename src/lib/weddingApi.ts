@@ -117,6 +117,33 @@ export async function getAdminSession(): Promise<{ authenticated: boolean; email
   return apiRequest('admin-session')
 }
 
+export interface AdminUser {
+  id: string
+  email: string
+  createdAt: string
+}
+
+export async function fetchAdminUsers(): Promise<AdminUser[]> {
+  if (!isApiConfigured) {
+    const email = sessionStorage.getItem('khmer_wedding_demo_admin') || 'demo@example.com'
+    return [{ id: 'demo', email, createdAt: new Date().toISOString() }]
+  }
+  return apiRequest<AdminUser[]>('admin-users')
+}
+
+export async function createAdminUser(email: string, password: string): Promise<void> {
+  if (!isApiConfigured) throw new Error('Admin accounts require the API backend.')
+  await apiRequest<void>('admin-user', { method: 'POST', body: JSON.stringify({ email, password }) })
+}
+
+export async function changeAdminPassword(currentPassword: string, newPassword: string): Promise<void> {
+  if (!isApiConfigured) throw new Error('Changing passwords requires the API backend.')
+  await apiRequest<void>('admin-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+}
+
 export async function fetchAdminSnapshot(): Promise<AdminSnapshot> {
   if (!isApiConfigured) return loadDemoState()
   return apiRequest<AdminSnapshot>('admin-snapshot')

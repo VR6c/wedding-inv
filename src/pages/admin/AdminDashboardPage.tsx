@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Gift,
   Heart,
+  KeyRound,
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
@@ -18,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { AdminAccountsManager } from '../../components/admin/AdminAccountsManager'
 import { GuestsManager } from '../../components/admin/GuestsManager'
 import { GalleryManager } from '../../components/admin/editors/GalleryManager'
 import { GiftEditor } from '../../components/admin/editors/GiftEditor'
@@ -44,6 +46,7 @@ type AdminTab =
   | 'gift'
   | 'music'
   | 'settings'
+  | 'accounts'
 
 const ADMIN_MENU: Array<{ id: AdminTab; label: string; icon: React.FC<{ className?: string }> }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -55,6 +58,7 @@ const ADMIN_MENU: Array<{ id: AdminTab; label: string; icon: React.FC<{ classNam
   { id: 'gift', label: 'Wedding Gift', icon: Gift },
   { id: 'music', label: 'Background Music', icon: Music },
   { id: 'settings', label: 'Website Settings', icon: Settings },
+  { id: 'accounts', label: 'Admin Accounts', icon: KeyRound },
 ]
 
 export const AdminDashboardPage: React.FC = () => {
@@ -310,6 +314,7 @@ export const AdminDashboardPage: React.FC = () => {
         {activeTab === 'settings' && (
           <WebsiteSettingsEditor settings={snapshot.settings} onRefresh={loadSnapshot} />
         )}
+        {activeTab === 'accounts' && <AdminAccountsManager />}
       </main>
     </div>
   )

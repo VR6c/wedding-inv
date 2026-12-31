@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { CLEARED_SESSION_COOKIE, passwordMatches, readSession, sessionCookie } from './auth.js'
+import { CLEARED_SESSION_COOKIE, hashPassword, passwordMatches, readSession, requireAdmin, sessionCookie } from './auth.js'
 import { saveSingleton } from './db.js'
 import type { JsonRecord, Row, Sql } from './db.js'
-import { json, noContent, readBody } from './http.js'
+import { HttpError, json, noContent, readBody } from './http.js'
 import { adminSnapshot, publicPayload } from './payloads.js'
 import { createGuestWish } from './wishes.js'
 import { notifyGuestWish } from '../_telegram.js'
@@ -18,6 +18,16 @@ const ALLOWED_EVENTS = new Set(['opened', 'video_completed', 'video_skipped', 'r
 const ALLOWED_RSVP = new Set(['pending', 'attending', 'declined'])
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 const MAX_IMPORT_ROWS = 1000
+const MIN_PASSWORD_LENGTH = 12
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function newPassword(value: unknown): string {
+  const password = String(value || '').slice(0, 256)
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new HttpError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, 400)
+  }
+  return password
+}
 
 function inviteToken(length = 12): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -168,6 +178,39 @@ async function saveGuestWish({ db, request }: Context): Promise<Response> {
 // ---------------------------------------------------------------------------
 export const adminRoutes: Record<string, Handler> = {
   'GET admin-snapshot': async ({ db }) => json(await adminSnapshot(db)),
+
+  'GET admin-users': async ({ db }) => {
+    const rows = await db.query(`SELECT id, email, created_at FROM wedding_admins ORDER BY created_at`)
+    return json(rows.map((row) => ({ id: row.id, email: row.email, createdAt: row.created_at })))
+  },
+
+  'POST admin-user': async ({ db, request }) => {
+    const input = await readBody(request)
+    const email = String(input.email || '').trim()
+    if (!EMAIL_PATTERN.test(email) || email.length > 254) throw new HttpError('Enter a valid email address.', 400)
+    const password = newPassword(input.password)
+    const created = await db.query(
+      `INSERT INTO wedding_admins (id, email, email_lower, password_hash, role, created_at)
+       VALUES ($1, $2, $3, $4, 'admin', $5) ON CONFLICT (email_lower) DO NOTHING RETURNING id`,
+      [randomUUID(), email, email.toLowerCase(), hashPassword(password), new Date().toISOString()]
+    )
+    if (!created.length) throw new HttpError('An administrator with this email already exists.', 409)
+    return noContent()
+  },
+
+  'POST admin-password': async ({ db, request }) => {
+    const { email } = requireAdmin(request)
+    const input = await readBody(request)
+    const admin = (await db.query(`SELECT * FROM wedding_admins WHERE email_lower = $1`, [email.toLowerCase()]))[0]
+    if (!admin || !passwordMatches(String(input.currentPassword || '').slice(0, 256), String(admin.password_hash))) {
+      throw new HttpError('Current password is incorrect.', 400)
+    }
+    await db.query(`UPDATE wedding_admins SET password_hash = $2 WHERE id = $1`, [
+      admin.id,
+      hashPassword(newPassword(input.newPassword)),
+    ])
+    return noContent()
+  },
 
   'POST admin-guest': async ({ db, request }) => {
     const input = await readBody(request)

@@ -7,12 +7,13 @@ interface FieldProps {
   onChange: (value: string) => void
   /** Renders a textarea with this many rows instead of an input. */
   rows?: number
-  type?: 'text' | 'url' | 'number'
+  type?: 'text' | 'url' | 'number' | 'email' | 'password'
   placeholder?: string
   step?: string
   min?: number
   max?: number
   required?: boolean
+  autoComplete?: string
   className?: string
 }
 
@@ -27,6 +28,7 @@ export const Field: React.FC<FieldProps> = ({
   min,
   max,
   required,
+  autoComplete,
   className,
 }) => {
   return (
@@ -47,6 +49,7 @@ export const Field: React.FC<FieldProps> = ({
           min={min}
           max={max}
           required={required}
+          autoComplete={autoComplete}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
