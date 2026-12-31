@@ -48,7 +48,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
   return (
     <motion.section
       key="invitation-cover"
-      initial={{ opacity: 0 }}
+      initial={false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 1.02 }}
       transition={{ duration: 0.9, ease: SMOOTH_EASE }}

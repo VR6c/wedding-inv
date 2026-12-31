@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import curtainLandscape from '../../assets/curtain-opening.mp4'
 import curtainPortrait from '../../assets/curtain-opening-portrait.mp4'
 import curtainPoster from '../../assets/curtain-opening-poster.jpg'
@@ -44,8 +44,12 @@ export function CurtainIntro({ onComplete }: { onComplete: () => void }) {
   if (reducedMotion) return null
 
   return (
-    <div
-      className="invitation-curtain-intro fixed inset-0 isolate overflow-hidden"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.6, ease: 'easeOut' }}
+      className="invitation-curtain-intro fixed inset-0 z-20 isolate overflow-hidden"
       style={{ backgroundColor: CURTAIN_OLIVE }}
     >
       <svg aria-hidden="true" className="absolute" width="0" height="0">
@@ -85,6 +89,6 @@ export function CurtainIntro({ onComplete }: { onComplete: () => void }) {
         className="h-full w-full object-cover"
         style={{ filter: `url("#${paletteId}")` }}
       />
-    </div>
+    </motion.div>
   )
 }

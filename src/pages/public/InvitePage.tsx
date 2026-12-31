@@ -88,7 +88,8 @@ export const InvitePage: React.FC = () => {
   return (
     <div className="w-full bg-royal-ivory">
       <GoldLetteringBevel />
-      <AnimatePresence mode="wait">
+      {/* Sync mode: the cover mounts beneath the curtain, which fades away to reveal it. */}
+      <AnimatePresence>
         {stage === 'intro' && (
           <CurtainIntro key="curtain" onComplete={handleCurtainComplete} />
         )}
@@ -103,7 +104,9 @@ export const InvitePage: React.FC = () => {
             onOpenInvitation={handleOpenInvitation}
           />
         )}
+      </AnimatePresence>
 
+      <AnimatePresence mode="wait">
         {stage === 'main' && (
           <Suspense
             key="main"

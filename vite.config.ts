@@ -40,6 +40,8 @@ const demoWishAlerts: Plugin = {
 
 export default defineConfig({
   plugins: [react(), demoWishAlerts],
+  // `npm run dev:api` serves the Vercel functions on :3000.
+  server: { proxy: { '/api': 'http://localhost:3000' } },
   build: {
     rollupOptions: {
       output: {
