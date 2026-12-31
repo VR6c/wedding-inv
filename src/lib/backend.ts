@@ -1,4 +1,4 @@
-const configuredApiBase = (import.meta.env.VITE_MONGODB_API_URL as string | undefined)?.trim()
+const configuredApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
 
 // Production builds always use the /api function; demo mode is for local `vite` only.
 export const isApiConfigured = import.meta.env.PROD || Boolean(configuredApiBase)

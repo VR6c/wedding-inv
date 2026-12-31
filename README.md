@@ -47,7 +47,7 @@ To test the database locally, run `neon deploy` (pulls `DATABASE_URL` into `.env
 npx vercel dev
 ```
 
-This serves both the Vite frontend and the `/api` function. Plain `npm run dev` intentionally stays in browser-only demo mode unless `VITE_MONGODB_API_URL` is set.
+This serves both the Vite frontend and the `/api` function. Plain `npm run dev` intentionally stays in browser-only demo mode unless `VITE_API_URL` is set.
 
 ---
 
@@ -64,7 +64,7 @@ Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD`. On first startup, the API creat
 ### 3. Configure Environment Variables
 Copy `.env.example` to `.env` for local full-stack development, or add these values in Vercel Project Settings:
 ```env
-VITE_MONGODB_API_URL=/api
+VITE_API_URL=/api
 DATABASE_URL=postgresql://...@...-pooler.../neondb?sslmode=require
 ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=a-long-unique-password
@@ -73,11 +73,11 @@ TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 ```
 
-Only `VITE_MONGODB_API_URL` is browser-visible. Never prefix the database URL, admin password, or session secret with `VITE_`.
+Only `VITE_API_URL` is browser-visible. Never prefix the database URL, admin password, or session secret with `VITE_`.
 
 For optional Telegram alerts, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in the server environment. Start the bot in the destination chat first. Keep both values out of browser code and Git. A new wish sends the guest's display name and message after saving. Edits and deletions do not send alerts. Delivery failures leave the wish saved.
 
-For local testing, put the same two values in `.env.local` and restart `npm run dev`. Local demo alerts work on localhost. A deployed site needs the MongoDB API and the two Telegram variables configured in Vercel.
+For local testing, put the same two values in `.env.local` and restart `npm run dev`. Local demo alerts work on localhost. A deployed site needs the Neon Postgres API and the two Telegram variables configured in Vercel.
 
 ### 4. Deploy to Vercel
 1. Push this repository to GitHub/GitLab/Bitbucket.

@@ -8,7 +8,7 @@ import { createGuestWish } from './src/lib/guestWishes'
 const demoWishAlerts: Plugin = {
   name: 'demo-wish-alerts',
   configureServer(server) {
-    if (server.config.env.VITE_MONGODB_API_URL) return
+    if (server.config.env.VITE_API_URL) return
     const env = loadEnv(server.config.mode, server.config.envDir, 'TELEGRAM_')
     server.middlewares.use('/__demo/guest-wish', async (req, res) => {
       const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')

@@ -46,7 +46,7 @@ export const WebsiteSettingsEditor: React.FC<{
         {!isApiConfigured && (
           <>
             <p>
-              To connect the production API and secure admin session, set <code>VITE_MONGODB_API_URL</code> in{' '}
+              To connect the production API and secure admin session, set <code>VITE_API_URL</code> in{' '}
               <code>.env</code>, then run the full-stack app with <code>vercel dev</code>. Server secrets are
               documented in <code>.env.example</code>.
             </p>

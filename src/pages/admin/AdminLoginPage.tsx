@@ -47,7 +47,7 @@ export const AdminLoginPage: React.FC = () => {
 
             {!isApiConfigured && (
               <div className="rounded-lg border border-royal-gold/55 bg-royal-champagne px-3 py-2 text-xs text-royal-ink">
-                <strong>Local Demo Mode:</strong> The MongoDB API is not enabled in <code>.env</code> yet. You can sign in directly to test all admin features locally.
+                <strong>Local Demo Mode:</strong> The API is not enabled in <code>.env</code> yet. You can sign in directly to test all admin features locally.
               </div>
             )}
 
