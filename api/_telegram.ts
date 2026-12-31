@@ -1,4 +1,4 @@
-import type { GuestWish } from '../src/types/wedding'
+import type { GuestWish } from '../src/types/wedding.js'
 
 export async function notifyGuestWish(
   wish: GuestWish,

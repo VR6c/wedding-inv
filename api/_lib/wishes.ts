@@ -1,4 +1,4 @@
-import type { GuestWish } from '../../src/types/wedding'
+import type { GuestWish } from '../../src/types/wedding.js'
 import { HttpError } from './http.js'
 
 const MAX_WISH_LENGTH = 300
