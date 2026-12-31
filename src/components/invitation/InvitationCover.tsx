@@ -7,6 +7,7 @@ import { KbachDivider } from '../cultural/KbachOrnament'
 import { getGuestTypeLabel } from '../../lib/utils'
 import type { GuestType, WeddingSettings } from '../../types/wedding'
 
+const SMOOTH_EASE = [0.22, 1, 0.36, 1] as const
 interface InvitationCoverProps {
   settings: WeddingSettings
   guestNameKm: string
@@ -50,7 +51,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, scale: 1.02 }}
-      transition={{ duration: 0.75, ease: 'easeInOut' }}
+      transition={{ duration: 0.9, ease: SMOOTH_EASE }}
       className="invitation-cover-scene fixed inset-0 isolate overflow-hidden"
     >
       <div ref={viewportRef} className="invitation-cover-viewport invitation-page-border grid place-items-center">
@@ -63,7 +64,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, ease: 'easeOut' }}
+              transition={{ duration: 1, ease: SMOOTH_EASE }}
               className="invitation-cover-divider"
             >
               <KbachDivider className="w-40 sm:w-56" />
@@ -73,7 +74,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
               lang="km"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.15 }}
+              transition={{ duration: 1, delay: 0.15, ease: SMOOTH_EASE }}
               className="invitation-cover-title"
             >
               <img
@@ -88,7 +89,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.25 }}
+              transition={{ duration: 1, delay: 0.25, ease: SMOOTH_EASE }}
               className="invitation-cover-names flex flex-col items-center gap-1"
             >
               <div className="invitation-cover-person">
@@ -125,7 +126,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.35 }}
+              transition={{ duration: 1, delay: 0.35, ease: SMOOTH_EASE }}
             >
               <h2 lang="km" className="khmer-heading text-base sm:text-lg invitation-gold-lettering">
                 សូមគោរពអញ្ជើញ
@@ -135,7 +136,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.45 }}
+              transition={{ duration: 1, delay: 0.45, ease: SMOOTH_EASE }}
               className="invitation-guest-nameplate w-full max-w-xl"
             >
               <div className="invitation-guest-nameplate-content flex flex-col items-center gap-1">
@@ -156,7 +157,7 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.55 }}
+              transition={{ duration: 1, delay: 0.55, ease: SMOOTH_EASE }}
               className="invitation-cover-date flex flex-col items-center"
             >
               <p lang="km" className="khmer-display text-base sm:text-lg invitation-gold-lettering font-medium">
@@ -170,13 +171,13 @@ export const InvitationCover: React.FC<InvitationCoverProps> = ({
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.65 }}
+              transition={{ duration: 1, delay: 0.65, ease: SMOOTH_EASE }}
               className="invitation-cover-action"
             >
               <button
                 type="button"
                 onClick={onOpenInvitation}
-                className="group relative inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full royal-gold-action px-8 py-3.5 transition-all duration-300 active:scale-[0.98] sm:px-10 sm:py-4"
+                className="group relative inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full royal-gold-action px-8 py-3.5 transition-all duration-500 ease-out active:scale-[0.98] sm:px-10 sm:py-4"
               >
                 <Sparkles aria-hidden="true" className="w-4 h-4 transition-transform duration-300 group-hover:rotate-12" />
                 <span lang="km" className="khmer-display text-base sm:text-lg leading-none pt-0.5 invitation-gold-lettering">

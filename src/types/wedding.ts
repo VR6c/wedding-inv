@@ -54,6 +54,7 @@ export interface InvitationRecord {
   id: string
   guestId: string
   token: string
+  slug?: string
   isActive: boolean
   openedAt: string | null
   openCount: number

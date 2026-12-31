@@ -349,6 +349,7 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   aspect-ratio: 1;
   filter: drop-shadow(0 0 0.2rem rgb(255 202 68 / 0.9));
   animation: golden-star-fall linear infinite;
+  will-change: transform;
 }
 
 .golden-star-light {
@@ -356,7 +357,8 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   inset: 0;
   background: radial-gradient(circle, #fffce8 12%, #ffe17a 45%, #edaa23 78%);
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-  animation: golden-star-twinkle ease-in-out infinite;
+  animation: golden-star-twinkle cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes golden-star-fall {
@@ -418,6 +420,17 @@ html:has(.invitation-curtain-intro, .invitation-cover-scene, .invitation-scene) 
   min-width: 0;
   padding: max(0.875rem, 4.5%) 16%;
   overflow-wrap: anywhere;
+}
+
+/* Narrow phones: a taller plate with tighter side padding so wrapped names stay inside the ornament. */
+@media (max-width: 30rem) {
+  .invitation-guest-nameplate::before {
+    aspect-ratio: 2 / 1;
+  }
+
+  .invitation-guest-nameplate-content {
+    padding: 1.5rem 13% 1.75rem;
+  }
 }
 
 .invitation-cover-guest-khmer,

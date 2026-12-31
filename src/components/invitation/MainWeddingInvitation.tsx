@@ -12,6 +12,7 @@ import { ThankYouSection } from './sections/ThankYouSection'
 import type { PublicInvitationPayload } from '../../types/wedding'
 import './sunset-sections.css'
 
+const SMOOTH_EASE = [0.22, 1, 0.36, 1] as const
 interface MainWeddingInvitationProps {
   payload: PublicInvitationPayload
   musicControl?: React.ReactNode
@@ -63,7 +64,7 @@ export const MainWeddingInvitation: React.FC<MainWeddingInvitationProps> = ({ pa
       key="main-wedding-invitation"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.85, ease: 'easeOut' }}
+      transition={{ duration: 1, ease: SMOOTH_EASE }}
       className="invitation-scene"
     >
       <div className="invitation-scene-window invitation-page-border lotus-pattern">

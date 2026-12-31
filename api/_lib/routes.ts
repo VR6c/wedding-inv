@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { CLEARED_SESSION_COOKIE, hashPassword, passwordMatches, readSession, requireAdmin, sessionCookie } from './auth.js'
-import { saveSingleton } from './db.js'
+import { saveSingleton, uniqueSlug } from './db.js'
 import type { JsonRecord, Row, Sql } from './db.js'
 import { HttpError, json, noContent, readBody } from './http.js'
 import { adminSnapshot, publicPayload } from './payloads.js'
@@ -36,8 +36,8 @@ function inviteToken(length = 12): string {
 
 async function activeInvitation(sql: Sql, rawToken: unknown): Promise<Row | undefined> {
   const rows = await sql.query(
-    `SELECT * FROM wedding_invitations WHERE token_upper = $1 AND is_active`,
-    [String(rawToken || '').trim().toUpperCase()]
+    `SELECT * FROM wedding_invitations WHERE (token_upper = $1 OR lower(slug) = $2) AND is_active`,
+    [String(rawToken || '').trim().toUpperCase(), String(rawToken || '').trim().toLowerCase()]
   )
   return rows[0]
 }
@@ -230,6 +230,7 @@ export const adminRoutes: Record<string, Handler> = {
     } else {
       const guestId = randomUUID()
       const token = inviteToken()
+      const slug = await uniqueSlug(db, guest.nameEn, guest.nameKm)
       await db.transaction((txn) => [
         txn.query(
           `INSERT INTO wedding_guests (id, name_km, name_en, guest_type, phone, notes, expected_party_size, updated_at, created_at)
@@ -237,9 +238,9 @@ export const adminRoutes: Record<string, Handler> = {
           [guestId, ...values]
         ),
         txn.query(
-          `INSERT INTO wedding_invitations (id, guest_id, token, token_upper, is_active, created_at)
-           VALUES ($1, $2, $3, $3, $4, $5)`,
-          [randomUUID(), guestId, token, input.isActive !== false, now]
+          `INSERT INTO wedding_invitations (id, guest_id, token, token_upper, slug, is_active, created_at)
+           VALUES ($1, $2, $3, $3, $4, $5, $6)`,
+          [randomUUID(), guestId, token, slug, input.isActive !== false, now]
         ),
       ])
     }
@@ -251,12 +252,18 @@ export const adminRoutes: Record<string, Handler> = {
     const rows = Array.isArray(input.rows) ? (input.rows as JsonRecord[]) : []
     if (!rows.length) return json({ count: 0 })
     const now = new Date().toISOString()
-    const prepared = rows.slice(0, MAX_IMPORT_ROWS).map((row) => ({
-      guestId: randomUUID(),
-      invitationId: randomUUID(),
-      token: inviteToken(),
-      ...guestFields(row),
-    }))
+    const usedSlugs = new Set<string>()
+    const prepared = []
+    for (const row of rows.slice(0, MAX_IMPORT_ROWS)) {
+      const guest = guestFields(row)
+      prepared.push({
+        guestId: randomUUID(),
+        invitationId: randomUUID(),
+        token: inviteToken(),
+        slug: await uniqueSlug(db, guest.nameEn, guest.nameKm, usedSlugs),
+        ...guest,
+      })
+    }
     const payload = JSON.stringify(prepared)
     await db.transaction((txn) => [
       txn.query(
@@ -267,9 +274,9 @@ export const adminRoutes: Record<string, Handler> = {
         [payload, now]
       ),
       txn.query(
-        `INSERT INTO wedding_invitations (id, guest_id, token, token_upper, created_at)
-         SELECT r."invitationId", r."guestId", r.token, r.token, $2
-         FROM jsonb_to_recordset($1::jsonb) AS r("invitationId" text, "guestId" text, token text)`,
+        `INSERT INTO wedding_invitations (id, guest_id, token, token_upper, slug, created_at)
+         SELECT r."invitationId", r."guestId", r.token, r.token, r.slug, $2
+         FROM jsonb_to_recordset($1::jsonb) AS r("invitationId" text, "guestId" text, token text, slug text)`,
         [payload, now]
       ),
     ])

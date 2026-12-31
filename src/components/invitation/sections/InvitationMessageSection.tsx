@@ -28,14 +28,14 @@ export const InvitationMessageSection: React.FC<InvitationMessageSectionProps> =
 
             <div className="invitation-guest-nameplate mx-auto my-5 max-w-lg" data-invitation-reveal="">
               <div className="invitation-guest-nameplate-content">
-                <p className="sunset-muted-copy invitation-gold-lettering text-sm font-medium">
+                <p className="sunset-muted-copy invitation-gold-lettering text-xs font-medium sm:text-sm">
                   ជូនចំពោះភ្ញៀវកិត្តិយស • Honored Guest
                 </p>
-                <p className="khmer-heading sunset-gold-heading invitation-gold-lettering mt-1 text-lg sm:text-2xl">
+                <p className="khmer-heading sunset-gold-heading invitation-gold-lettering mt-1 text-base leading-snug sm:text-2xl">
                   {guestNameKm}
                 </p>
                 {guestNameEn && (
-                  <p className="en-heading sunset-muted-copy invitation-gold-lettering mt-0.5 text-sm italic sm:text-base">
+                  <p className="en-heading sunset-muted-copy invitation-gold-lettering mt-0.5 text-xs italic sm:text-base">
                     {guestNameEn}
                   </p>
                 )}

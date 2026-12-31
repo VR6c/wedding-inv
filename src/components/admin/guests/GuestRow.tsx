@@ -1,6 +1,6 @@
 import React from 'react'
 import { Check, Copy, Edit3, ExternalLink, MessageCircle, RefreshCw, Send, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react'
-import { buildTelegramShareUrl, buildWhatsAppShareUrl, formatRelativeTime, getGuestTypeLabel } from '../../../lib/utils'
+import { buildTelegramShareUrl, buildWhatsAppShareUrl, formatRelativeTime, getGuestTypeLabel, getInvitePath } from '../../../lib/utils'
 import type { GuestWithInvitation } from '../../../types/wedding'
 
 interface GuestRowProps {
@@ -39,11 +39,11 @@ export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdi
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
                 <code className="rounded bg-royal-ivory px-2 py-0.5 text-xs font-mono text-royal-ink border border-royal-gold/30">
-                  {inv.token}
+                  {inv.slug ?? inv.token}
                 </code>
                 <button
                   type="button"
-                  onClick={() => onCopy(inv.token)}
+                  onClick={() => onCopy(inv.slug ?? inv.token)}
                   title="Copy invitation link"
                   className="rounded p-1 hover:bg-royal-champagne text-royal-ink"
                 >
@@ -54,7 +54,7 @@ export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdi
                   )}
                 </button>
                 <a
-                  href={`/invite/${inv.token}`}
+                  href={getInvitePath(inv.slug ?? inv.token)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Preview invitation"
@@ -65,7 +65,7 @@ export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdi
               </div>
               <div className="flex items-center gap-2 text-[11px]">
                 <a
-                  href={buildTelegramShareUrl(inv.token, guest.nameKm)}
+                  href={buildTelegramShareUrl(inv.slug ?? inv.token, guest.nameKm)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-royal-ink hover:underline"
@@ -73,7 +73,7 @@ export const GuestRow: React.FC<GuestRowProps> = ({ guest, copied, onCopy, onEdi
                   <Send className="w-3 h-3" /> Telegram
                 </a>
                 <a
-                  href={buildWhatsAppShareUrl(inv.token, guest.nameKm)}
+                  href={buildWhatsAppShareUrl(inv.slug ?? inv.token, guest.nameKm)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-royal-ink hover:underline"

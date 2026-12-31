@@ -53,7 +53,8 @@ export const GuestsManager: React.FC<GuestsManagerProps> = ({ guests, onRefresh 
         g.nameKm.toLowerCase().includes(q) ||
         g.nameEn.toLowerCase().includes(q) ||
         g.phone.toLowerCase().includes(q) ||
-        (g.invitation?.token ?? '').toLowerCase().includes(q)
+        (g.invitation?.token ?? '').toLowerCase().includes(q) ||
+        (g.invitation?.slug ?? '').toLowerCase().includes(q)
       )
     })
   }, [guests, search, typeFilter, statusFilter])

@@ -52,7 +52,8 @@
   }
 
   .invitation-scene-scroll [data-invitation-reveal='visible'] {
-    animation: invitation-scroll-reveal 1s cubic-bezier(0.22, 0.65, 0.36, 1) backwards;
+    animation: invitation-scroll-reveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    will-change: opacity, translate;
   }
 
   .invitation-scene-scroll [data-invitation-reveal='visible']:focus-within {
@@ -61,14 +62,14 @@
   }
 
   .invitation-scene-scroll :is(.sunset-couple-card, .sunset-countdown-tile, .sunset-gallery-tile):nth-child(even) {
-    animation-delay: 140ms;
+    animation-delay: 160ms;
   }
 }
 
 @keyframes invitation-scroll-reveal {
   from {
     opacity: 0;
-    translate: 0 0.85rem;
+    translate: 0 1.25rem;
   }
 
   to {
@@ -136,7 +137,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 250ms ease-out;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sunset-gallery-tile:focus-visible {
@@ -157,7 +158,7 @@
   background: rgb(var(--royal-ivory) / 0.94);
   color: rgb(var(--royal-ink));
   opacity: 0;
-  transition: opacity 160ms ease-out;
+  transition: opacity 300ms ease-out;
 }
 
 .sunset-gallery-tile:is(:hover, :focus-visible) .sunset-gallery-expand {
@@ -251,7 +252,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .couple-portrait-photo {
-    animation: couple-portrait-zoom 7s ease-in-out infinite;
+    animation: couple-portrait-zoom 9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 }
 
@@ -387,7 +388,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .wedding-card-heart svg {
-    animation: wedding-heart-pulse 2.4s ease-in-out infinite;
+    animation: wedding-heart-pulse 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 }
 
@@ -526,7 +527,7 @@
   font-size: 0.875rem;
   font-weight: 700;
   text-align: center;
-  transition: background-color 160ms ease, box-shadow 160ms ease;
+  transition: background-color 300ms ease, box-shadow 300ms ease;
 }
 
 .sunset-button:not(.sunset-button-primary) {
@@ -576,7 +577,7 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .sunset-countdown-tile,
   .sunset-program-item {
-    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .sunset-countdown-tile:hover {
@@ -636,8 +637,9 @@
 }
 
 .sunset-venue-map {
+  position: relative;
   width: 100%;
-  min-height: 18rem;
+  min-height: 16rem;
   aspect-ratio: 4 / 3;
   overflow: hidden;
   border: 1px solid var(--scene-line);
@@ -649,6 +651,19 @@
   min-width: 0;
   border-width: 2px;
   padding: clamp(1rem, 3.4vw, 2.3rem);
+}
+
+.sunset-venue-map iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 30rem) {
+  .sunset-venue-map {
+    aspect-ratio: 1 / 1;
+  }
 }
 
 .sunset-venue-card-content {
@@ -784,7 +799,7 @@
   place-items: center;
   border-radius: 0.5rem;
   color: rgb(var(--royal-ink));
-  transition: background-color 160ms ease;
+  transition: background-color 300ms ease;
 }
 
 .sunset-copy-status {

@@ -18,9 +18,14 @@ export function generateInvitationToken(length = 12): string {
   return token
 }
 
-export function getInviteUrl(token: string): string {
-  if (typeof window === 'undefined') return `/invite/${token}`
-  return `${window.location.origin}/invite/${token}`
+/** `key` is the invitation's slug (guest name), falling back to its token. */
+export function getInvitePath(key: string): string {
+  return `/invite/${encodeURIComponent(key)}`
+}
+
+export function getInviteUrl(key: string): string {
+  if (typeof window === 'undefined') return getInvitePath(key)
+  return `${window.location.origin}${getInvitePath(key)}`
 }
 
 export function buildTelegramShareUrl(token: string, guestNameKm: string): string {

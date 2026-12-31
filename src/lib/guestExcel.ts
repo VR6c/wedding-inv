@@ -66,7 +66,7 @@ export async function exportGuestsToSpreadsheet(
     Phone: g.phone,
     'Expected Party Size': g.expectedPartySize,
     'Invitation Token': g.invitation?.token ?? '',
-    'Invitation Link': g.invitation?.token ? getInviteUrl(g.invitation.token) : '',
+    'Invitation Link': g.invitation ? getInviteUrl(g.invitation.slug ?? g.invitation.token) : '',
     Active: g.invitation?.isActive ? 'Yes' : 'No',
     'Invitation Opened': g.invitation?.openedAt ? 'Opened' : 'Unopened',
     'Open Count': g.invitation?.openCount ?? 0,

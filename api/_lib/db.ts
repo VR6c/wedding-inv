@@ -28,6 +28,8 @@ const SCHEMA = [
     is_active boolean NOT NULL DEFAULT true, opened_at text, open_count int NOT NULL DEFAULT 0,
     rsvp_status text NOT NULL DEFAULT 'pending', rsvp_guests_count int, rsvp_note text, rsvp_at text, created_at text NOT NULL)`,
   `ALTER TABLE wedding_invitations ADD COLUMN IF NOT EXISTS wish jsonb`,
+  `ALTER TABLE wedding_invitations ADD COLUMN IF NOT EXISTS slug text`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS wedding_invitations_slug_idx ON wedding_invitations (lower(slug))`,
   `CREATE TABLE IF NOT EXISTS wedding_activity (
     id text PRIMARY KEY, invitation_id text, guest_name_km text, guest_name_en text,
     event_type text NOT NULL, user_agent text, created_at text NOT NULL)`,
@@ -48,12 +50,51 @@ export async function database(): Promise<Sql> {
 async function ensureDatabase(sql: Sql): Promise<void> {
   globalThis.weddingSetup ??= (async () => {
     for (const statement of SCHEMA) await sql.query(statement)
+    await backfillSlugs(sql)
     await ensureAdmin(sql)
   })().catch((error) => {
     globalThis.weddingSetup = undefined
     throw error
   })
   await globalThis.weddingSetup
+}
+
+/** Gives invitations created before slugs existed a name-based slug. */
+async function backfillSlugs(sql: Sql): Promise<void> {
+  const rows = await sql.query(
+    `SELECT i.id, g.name_en, g.name_km FROM wedding_invitations i JOIN wedding_guests g ON g.id = i.guest_id
+     WHERE i.slug IS NULL ORDER BY i.created_at`
+  )
+  for (const row of rows) {
+    await sql.query(`UPDATE wedding_invitations SET slug = $2 WHERE id = $1`, [
+      row.id,
+      await uniqueSlug(sql, row.name_en, row.name_km),
+    ])
+  }
+}
+
+/** URL-safe slug from a guest's name; keeps Khmer letters, spaces become hyphens. */
+export function slugify(nameEn: string, nameKm: string): string {
+  const slug = (nameEn.trim() || nameKm.trim())
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug.slice(0, 60).replace(/-+$/, '') || 'guest'
+}
+
+/** Slug for a guest name, suffixed with -2, -3, ... until no invitation (or `taken` entry) uses it. */
+export async function uniqueSlug(sql: Sql, nameEn: string, nameKm: string, taken = new Set<string>()): Promise<string> {
+  const base = slugify(nameEn, nameKm)
+  for (let n = 1; ; n++) {
+    const candidate = n === 1 ? base : `${base}-${n}`
+    if (taken.has(candidate)) continue
+    const rows = await sql.query(`SELECT 1 FROM wedding_invitations WHERE lower(slug) = $1`, [candidate])
+    if (!rows.length) {
+      taken.add(candidate)
+      return candidate
+    }
+  }
 }
 
 async function ensureAdmin(sql: Sql): Promise<void> {

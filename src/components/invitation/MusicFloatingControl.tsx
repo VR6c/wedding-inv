@@ -24,7 +24,7 @@ export const MusicFloatingControl: React.FC<MusicFloatingControlProps> = ({
         type="button"
         onClick={audio.togglePlayPause}
         aria-label={audio.isPlaying ? 'Pause background music' : 'Play background music'}
-        className="en-heading flex min-h-11 items-center gap-2 rounded-full px-2.5 text-sm font-bold uppercase tracking-wide transition hover:bg-royal-champagne/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-royal-gold"
+        className="en-heading flex min-h-11 items-center gap-2 rounded-full px-2.5 text-sm font-bold uppercase tracking-wide transition-colors duration-300 hover:bg-royal-champagne/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-royal-gold"
       >
         {audio.isPlaying ? <AudioLines aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
         <span className="invitation-gold-lettering">{audio.isPlaying && !audio.isMuted ? 'Music On' : 'Music Off'}</span>
@@ -34,7 +34,7 @@ export const MusicFloatingControl: React.FC<MusicFloatingControlProps> = ({
         type="button"
         onClick={audio.toggleMute}
         aria-label={audio.isMuted ? 'Unmute background music' : 'Mute background music'}
-        className="flex size-11 items-center justify-center rounded-full transition hover:bg-royal-champagne/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-royal-gold"
+        className="flex size-11 items-center justify-center rounded-full transition-colors duration-300 hover:bg-royal-champagne/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-royal-gold"
       >
         {audio.isMuted ? <VolumeX aria-hidden="true" className="size-4" /> : <Volume2 aria-hidden="true" className="size-4" />}
       </button>

@@ -10,7 +10,7 @@ function guestJson(row: Row): JsonRecord {
 
 function invitationJson(row: Row): JsonRecord {
   return {
-    id: row.id, guestId: row.guest_id, token: row.token, isActive: row.is_active, openedAt: row.opened_at,
+    id: row.id, guestId: row.guest_id, token: row.token, slug: row.slug ?? undefined, isActive: row.is_active, openedAt: row.opened_at,
     openCount: row.open_count, rsvpStatus: row.rsvp_status, rsvpGuestsCount: row.rsvp_guests_count,
     rsvpNote: row.rsvp_note, rsvpAt: row.rsvp_at, wish: row.wish ?? undefined, createdAt: row.created_at,
   }
@@ -46,8 +46,8 @@ export async function publicPayload(sql: Sql, rawToken: string): Promise<JsonRec
   const common = { ...content, programs: content.programs.filter((item) => item.isVisible !== false) }
   const rows = await sql.query(
     `SELECT i.*, g.name_km, g.name_en, g.guest_type, g.expected_party_size
-     FROM wedding_invitations i JOIN wedding_guests g ON g.id = i.guest_id WHERE i.token_upper = $1`,
-    [rawToken.trim().toUpperCase()]
+     FROM wedding_invitations i JOIN wedding_guests g ON g.id = i.guest_id WHERE i.token_upper = $1 OR lower(i.slug) = $2`,
+    [rawToken.trim().toUpperCase(), rawToken.trim().toLowerCase()]
   )
   const invitation = rows[0]
   if (!invitation) return { status: 'not_found', ...common }

@@ -8,7 +8,7 @@ interface ThankYouSectionProps {
   payload: PublicInvitationPayload
 }
 
-const contactIconClass = 'royal-gold-action inline-flex size-12 items-center justify-center rounded-full transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal-ink'
+const contactIconClass = 'royal-gold-action inline-flex size-12 items-center justify-center rounded-full transition-transform duration-500 ease-out hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal-ink'
 
 function TelegramIcon() {
   return (

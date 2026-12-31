@@ -108,6 +108,7 @@ export const PhotoGallerySection: React.FC<PhotoGallerySectionProps> = ({ photos
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="invitation-gallery-lightbox fixed inset-0 z-50 flex touch-none items-center justify-center overscroll-contain bg-royal-background/95 p-4 backdrop-blur-sm"
               role="dialog"
               aria-modal="true"
@@ -133,7 +134,7 @@ export const PhotoGallerySection: React.FC<PhotoGallerySectionProps> = ({ photos
                 type="button"
                 onClick={() => setSelectedIdx(null)}
                 aria-label="Close lightbox"
-                className="absolute right-4 top-4 z-10 rounded-full border border-royal-gold royal-gold-action p-2.5 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
+                className="absolute right-4 top-4 z-10 rounded-full border border-royal-gold royal-gold-action p-2.5 transition-all duration-300 ease-out min-h-[44px] min-w-[44px] flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -145,7 +146,7 @@ export const PhotoGallerySection: React.FC<PhotoGallerySectionProps> = ({ photos
                   handlePrev()
                 }}
                 aria-label="Previous photo"
-                className="absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 rounded-full border border-royal-gold royal-gold-action p-3 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
+                className="absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 rounded-full border border-royal-gold royal-gold-action p-3 transition-all duration-300 ease-out min-h-[44px] min-w-[44px] flex items-center justify-center"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -178,7 +179,7 @@ export const PhotoGallerySection: React.FC<PhotoGallerySectionProps> = ({ photos
                   handleNext()
                 }}
                 aria-label="Next photo"
-                className="absolute right-2 sm:right-5 top-1/2 -translate-y-1/2 z-10 rounded-full border border-royal-gold royal-gold-action p-3 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
+                className="absolute right-2 sm:right-5 top-1/2 -translate-y-1/2 z-10 rounded-full border border-royal-gold royal-gold-action p-3 transition-all duration-300 ease-out min-h-[44px] min-w-[44px] flex items-center justify-center"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
