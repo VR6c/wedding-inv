@@ -12,14 +12,14 @@ export function VenueMapPreview({ src }: { src: string }) {
 
   // Google's embed won't re-layout when its frame resizes (rotation, device switch), so remount it.
   const frameRef = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
+  const [size, setSize] = useState('')
   useEffect(() => {
     const el = frameRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     let timer: number | undefined
     const observer = new ResizeObserver(([entry]) => {
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => setWidth(Math.round(entry.contentRect.width)), 250)
+      timer = window.setTimeout(() => setSize(`${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`), 250)
     })
     observer.observe(el)
     return () => {
@@ -29,9 +29,9 @@ export function VenueMapPreview({ src }: { src: string }) {
   }, [])
 
   return (
-    <div ref={frameRef} className="size-full">
+    <div ref={frameRef} className="absolute inset-0">
     <iframe
-      key={`${preview}@${width}`}
+      key={`${preview}@${size}`}
       title="Wedding venue map"
       src={preview}
       loading="lazy"

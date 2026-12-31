@@ -112,7 +112,7 @@ export const VenueEditor: React.FC<{
             : 'The map uses coordinates, a Maps link, or the venue name and address. An embed URL overrides the preview.'}
         </p>
         {map.preview && (
-          <div className="aspect-[4/3] min-h-72 w-full max-w-[39rem] overflow-hidden rounded-xl border border-royal-gold/40">
+          <div className="relative aspect-[4/3] min-h-72 w-full max-w-[39rem] overflow-hidden rounded-xl border border-royal-gold/40">
             <VenueMapPreview src={map.preview} />
           </div>
         )}
