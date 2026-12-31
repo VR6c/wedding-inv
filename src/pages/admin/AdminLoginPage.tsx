@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Lock, LogIn, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff, Lock, LogIn, ShieldCheck } from 'lucide-react'
 import { GoldenOrnamentalFrame } from '../../components/cultural/KbachOrnament'
 import { isApiConfigured } from '../../lib/backend'
 import { signInAdmin } from '../../lib/weddingApi'
@@ -9,6 +9,7 @@ export const AdminLoginPage: React.FC = () => {
   const navigate = useNavigate()
   const [email, setEmail] = useState(isApiConfigured ? '' : 'admin@wedding.example.com')
   const [password, setPassword] = useState(isApiConfigured ? '' : 'demo-admin-access')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -69,14 +70,24 @@ export const AdminLoginPage: React.FC = () => {
               <label className="block text-xs font-medium text-royal-ink mb-1">
                 Password
               </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="admin-field"
-                placeholder="••••••••"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="admin-field pr-10"
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-royal-muted hover:text-royal-ink"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             {error && (
